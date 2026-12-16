@@ -1,0 +1,88 @@
+"""Floating-point golden model of the receive chain: PFB channelizer, CFAR detector, burst extraction.
+
+This is the reference the fixed-point model (M3) and the RTL (M4) must match.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy import ndimage, signal, stats
+
+N_CH, TAPS = 256, 8  # 32 MS/s / 256 = 125 kHz channels: resolves LoRaWAN 125 kHz vs ELRS 500 kHz
+
+
+def prototype(m=N_CH, taps=TAPS):
+    """Lowpass prototype, cutoff at half a channel, scaled so white noise keeps unit power per channel."""
+    h = signal.firwin(m * taps, 1.0 / m, window=("kaiser", 7.0))
+    return h / np.sqrt(np.sum(h**2))
+
+
+def channelize(x, m=N_CH, taps=TAPS, h=None):
+    """Critically sampled polyphase filter bank (weighted overlap-add form).
+
+    Returns Y with shape (frames, m); column k is the channel centred at (k - m/2) * fs/m
+    (fftshifted, so column m/2 is DC). Output rate per channel is fs/m.
+    """
+    h = prototype(m, taps) if h is None else h
+    blocks = x[: len(x) // m * m].reshape(-1, m)
+    n_out = len(blocks) - taps + 1
+    hb = h.reshape(taps, m).astype(np.float32)
+    folded = np.zeros((n_out, m), np.complex64)
+    for p in range(taps):  # sum of tap-weighted blocks; memory stays O(len(x))
+        folded += blocks[p : p + n_out] * hb[p]
+    return np.fft.fftshift(np.fft.fft(folded, axis=1), axes=1).astype(np.complex64)
+
+
+def channel_freqs(fc, fs, m=N_CH):
+    return fc + (np.arange(m) - m // 2) * fs / m
+
+
+@dataclass
+class Detection:
+    start_s: float
+    stop_s: float
+    freq_hz: float  # centre of the occupied channels
+    bw_hz: float  # occupied channels x channel width
+    snr_db: float  # mean power over noise floor, in occupied cells
+    sweep: float  # std of the per-frame peak channel, in channels: high for chirps
+
+
+def detect(y, fs, fc, avg=8, pfa=1e-6, nbhd=33, min_frames=2, merge_gap=2):
+    """Order-statistic CFAR over frequency, then connected-component burst extraction.
+
+    Power is averaged over `avg` channel samples (64 us at 32 MS/s). Noise floor per cell is the median
+    of `nbhd` neighbouring channels in the same frame, so it tracks band ripple and survives a few
+    occupied channels. The threshold factor gives `pfa` per cell for Gamma(avg)-distributed noise.
+    """
+    m = y.shape[1]
+    p = np.abs(y[: len(y) // avg * avg]) ** 2
+    p = p.reshape(-1, avg, m).mean(axis=1)
+    floor = ndimage.median_filter(p, size=(1, nbhd), mode="wrap")
+    g = stats.gamma(avg, scale=1.0 / avg)
+    alpha = g.isf(pfa) / g.median()
+    hit = p > alpha * floor
+    hit = ndimage.binary_closing(hit, structure=np.ones((3, 3)))  # bridge chirp steps and 1-frame gaps
+    lab, _ = ndimage.label(hit, structure=np.ones((3, 3)))
+    # A slow chirp's wrap from top to bottom of its band splits it into one blob per symbol:
+    # merge blobs whose channel ranges overlap and whose time gap is <= merge_gap frames.
+    boxes = sorted([s[0].start, s[0].stop, s[1].start, s[1].stop] for s in ndimage.find_objects(lab))
+    merged = []
+    for b in boxes:
+        for mb in reversed(merged[-64:]):  # shortcut: only recent boxes checked; fine below ~64 concurrent bursts
+            if b[0] - mb[1] <= merge_gap and b[2] < mb[3] and mb[2] < b[3]:
+                mb[1], mb[2], mb[3] = max(mb[1], b[1]), min(mb[2], b[2]), max(mb[3], b[3])
+                break
+        else:
+            merged.append(b)
+    frame_s, ch_hz = avg * m / fs, fs / m
+    freqs = channel_freqs(fc, fs, m)
+    dets = []
+    for t0, t1, k0, k1 in merged:
+        if t1 - t0 < min_frames:
+            continue
+        on = hit[t0:t1, k0:k1]
+        snr = (p[t0:t1, k0:k1] / floor[t0:t1, k0:k1])[on].mean() - 1
+        peaks = (p[t0:t1, k0:k1].argmax(axis=1) + k0).astype(float)
+        dets.append(Detection(t0 * frame_s, t1 * frame_s, float((freqs[k0] + freqs[k1 - 1]) / 2),
+                              (k1 - k0) * ch_hz, float(10 * np.log10(max(snr, 1e-3))), float(peaks.std())))
+    return dets

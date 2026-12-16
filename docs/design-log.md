@@ -41,3 +41,17 @@ One entry per decision: date, decision, why, alternatives rejected.
 - GFSK BT=0.5 for ELRS 1000 Hz is assumed. AMI grid/dwell and RFID command timing are assumptions flagged in verified-specs.md.
 - Crossfire not yet modelled (channel plan unverified). Multipath not yet added (brief lists it as optional).
 - LoRa chirps keep ~97.7% of energy inside the nominal 500 kHz; the spectral test uses a 97% bound for that reason.
+
+## 2026-12-16: Channelizer = critically sampled 256-channel PFB, 8 taps per branch
+- **Decision:** 32 MS/s split into 256 channels of 125 kHz (output 125 kS/s each), Kaiser (beta 7) prototype of 2048 taps, implemented as fold-then-FFT (weighted overlap-add). Prototype scaled so white noise has unit power per channel.
+- **Why:** 125 kHz bins are the coarsest that still tell a 125 kHz LoRaWAN uplink (1 bin) from a 500 kHz ELRS burst (4 bins), which is a key classifier feature. M = 256 is a power of two, so the FPGA FFT is a standard radix-2 core. Critical sampling keeps the output rate equal to the input rate, the cheapest option in hardware. Measured: a tone 1 channel away is down 78 dB, anything further is down > 80 dB.
+- **Rejected:** 2x oversampled PFB (no channel-edge aliasing, but double the FFT rate and output bandwidth; our bursts span several bins so edge loss is tolerable); plain FFT/STFT with no polyphase filter (-13 dB sidelobes, strong signals would leak across the whole band); 128 channels (250 kHz bins cannot separate 125 kHz from 500 kHz cleanly).
+
+## 2026-12-16: Detector = order-statistic CFAR across frequency, then blob extraction
+- **Decision:** Average |Y|^2 over 8 channel samples (64 us frames). Noise floor per cell = median of 33 neighbouring channels in the same frame. Threshold factor from the Gamma(8) noise distribution for Pfa = 1e-6 per cell. Hits are closed with a 3x3 element, grouped into 8-connected blobs, blobs that overlap in frequency and are <= 2 frames apart are merged, and blobs shorter than 2 frames are dropped.
+- **Why:** The median over frequency adapts to band ripple and a real SDR's uneven noise floor, ignores a few occupied channels, and needs no history, so it maps to a sliding sorter in hardware. The merge step exists because a slow LoRa chirp (SF9: 1 ms per symbol) jumps from the top to the bottom of its band once per symbol, which breaks 8-connectivity; without it one 30 ms packet became 30 detections.
+- **Rejected:** CFAR over time per channel (an RFID reader parked on a channel for 0.4 s would raise its own floor); cell-averaging CFAR (one strong neighbour inflates the floor and masks weak bursts).
+
+## 2026-12-16: Per-burst Pd and false alarms measured, with an upper bound
+- **Decision:** Pd = fraction of labelled bursts overlapped (time within one frame, frequency extents) by a detection. False alarms counted on noise-only scenes; when the count is small the 95% Poisson upper bound per hour is reported too.
+- **Why:** A count of zero over 40 s does not mean zero per hour. Quoting the bound keeps README numbers honest.

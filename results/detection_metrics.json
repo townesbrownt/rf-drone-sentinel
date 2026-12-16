@@ -1,0 +1,184 @@
+{
+ "config": {
+  "fs": 32000000.0,
+  "channels": 256,
+  "avg_frames": 8,
+  "pfa_per_cell": 1e-06
+ },
+ "pd_vs_snr": {
+  "lora25": [
+   {
+    "snr_db": -9,
+    "pd": 0.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": -6,
+    "pd": 0.08333333333333333,
+    "bursts": 12
+   },
+   {
+    "snr_db": -3,
+    "pd": 1.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": 0,
+    "pd": 1.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": 3,
+    "pd": 1.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": 6,
+    "pd": 1.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": 9,
+    "pd": 1.0,
+    "bursts": 12
+   },
+   {
+    "snr_db": 12,
+    "pd": 1.0,
+    "bursts": 12
+   }
+  ],
+  "lora200": [
+   {
+    "snr_db": -9,
+    "pd": 0.0,
+    "bursts": 100
+   },
+   {
+    "snr_db": -6,
+    "pd": 0.0,
+    "bursts": 100
+   },
+   {
+    "snr_db": -3,
+    "pd": 0.02,
+    "bursts": 100
+   },
+   {
+    "snr_db": 0,
+    "pd": 0.96,
+    "bursts": 100
+   },
+   {
+    "snr_db": 3,
+    "pd": 1.0,
+    "bursts": 100
+   },
+   {
+    "snr_db": 6,
+    "pd": 1.0,
+    "bursts": 100
+   },
+   {
+    "snr_db": 9,
+    "pd": 1.0,
+    "bursts": 100
+   },
+   {
+    "snr_db": 12,
+    "pd": 1.0,
+    "bursts": 100
+   }
+  ],
+  "lora250": [
+   {
+    "snr_db": -9,
+    "pd": 0.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": -6,
+    "pd": 0.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": -3,
+    "pd": 0.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": 0,
+    "pd": 0.272,
+    "bursts": 125
+   },
+   {
+    "snr_db": 3,
+    "pd": 1.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": 6,
+    "pd": 1.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": 9,
+    "pd": 1.0,
+    "bursts": 125
+   },
+   {
+    "snr_db": 12,
+    "pd": 1.0,
+    "bursts": 125
+   }
+  ],
+  "fsk1000": [
+   {
+    "snr_db": -9,
+    "pd": 0.0,
+    "bursts": 500
+   },
+   {
+    "snr_db": -6,
+    "pd": 0.0,
+    "bursts": 500
+   },
+   {
+    "snr_db": -3,
+    "pd": 0.008,
+    "bursts": 500
+   },
+   {
+    "snr_db": 0,
+    "pd": 0.496,
+    "bursts": 500
+   },
+   {
+    "snr_db": 3,
+    "pd": 0.998,
+    "bursts": 500
+   },
+   {
+    "snr_db": 6,
+    "pd": 0.998,
+    "bursts": 500
+   },
+   {
+    "snr_db": 9,
+    "pd": 0.998,
+    "bursts": 500
+   },
+   {
+    "snr_db": 12,
+    "pd": 0.998,
+    "bursts": 500
+   }
+  ]
+ },
+ "noise_only": {
+  "false_detections": 0,
+  "seconds": 40.0,
+  "per_hour": 0.0,
+  "per_hour_95ub": 269.61590461985907
+ }
+}

@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (M2, detection front end)
+- `sentinel.dsp`: 256-channel critically sampled polyphase channelizer (golden model for the FPGA) and order-statistic CFAR detector with burst extraction (time, centre frequency, bandwidth, SNR, chirp sweep).
+- `sentinel.metrics`: label matching for Pd and false-alarm scoring.
+- `scripts/run_detection_metrics.py` -> `results/detection_metrics.json`, `docs/img/pd_vs_snr.png`: per-burst Pd vs SNR for four ELRS modes and false alarms on 40 s of noise.
+- `tests/test_dsp.py`: channel placement and > 80 dB far-channel rejection, unit noise power, noise-only detections, burst extent for LoRa and GFSK, bandwidth separation of LoRaWAN vs ELRS.
+
 ### Fixed (from independent M1 review)
 - Noise generated as float32 pairs viewed as complex64: peak memory for a 1 s, 32 MS/s scene drops from ~1.5 GB to the output size.
 - Burst mixing done in complex64 in place; RFID envelope smoothing uses an O(n) moving average instead of `np.convolve`.
