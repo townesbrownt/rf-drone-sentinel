@@ -36,8 +36,8 @@ def test_elrs_cadence_and_dwell(mode):
     chans = np.array([b.channel for b in labels])
     run_starts = np.flatnonzero(np.diff(chans)) + 1
     assert np.all(np.diff(run_starts) == m["hop"])  # dwell = hop packets per channel
-    tlm = [b for b in labels if b.kind == "elrs_rx"]
-    assert len(tlm) == len(labels) // m["tlm"]
+    tlm_idx = [i for i, b in enumerate(labels) if b.kind == "elrs_rx"]
+    assert tlm_idx and all(i % m["tlm"] == m["tlm"] - 1 for i in tlm_idx)  # every tlm-th packet slot
 
 
 @pytest.mark.parametrize("mode", list(ELRS_MODES))
@@ -49,12 +49,12 @@ def test_elrs_meets_fcc_occupancy(mode):
         assert on <= 0.4
 
 
-@pytest.mark.parametrize("snr_db", [0.0, 10.0])
-def test_snr_calibration(snr_db):
+@pytest.mark.parametrize("snr_db,mode,fs", [(0.0, "lora100", 4e6), (10.0, "lora100", 4e6),
+                                           (10.0, "fsk1000", 32e6), (3.0, "lora200", 32e6)])
+def test_snr_calibration(snr_db, mode, fs):
     # In-band power of noise+signal over in-band noise power should be 1 + snr.
-    fs = 4e6
-    link = ElrsLink(mode="lora100", snr_db=snr_db, rx_snr_db=snr_db)
-    iq, labels = render([link], 0.2, fs=fs, fc=915e6, seed=3)
+    link = ElrsLink(mode=mode, snr_db=snr_db, rx_snr_db=snr_db)
+    iq, labels = render([link], 0.05, fs=fs, fc=915e6, seed=3)
     b = labels[0]
     seg = iq[int(b.start_s * fs) : int(b.stop_s * fs)]
     spec = np.abs(np.fft.fft(seg)) ** 2 / len(seg)
@@ -95,3 +95,20 @@ def test_render_is_reproducible_and_labels_in_window():
     assert np.array_equal(a, b) and la == lb
     assert all(0 <= x.start_s < x.stop_s <= 0.05 for x in la)
     assert a.dtype == np.complex64
+
+
+def test_labels_match_rendered_energy():
+    fs = 32e6
+    ems = [ElrsLink(), AmiMeter(mean_interval_s=0.01), RfidReader(dwell_s=0.03), LoRaWanNode(mean_interval_s=0.02)]
+    iq, labels = render(ems, 0.1, fs=fs, seed=4, noise=False)
+    mask = np.zeros(len(iq), bool)
+    for b in labels:
+        seg = slice(int(round(b.start_s * fs)), int(round(b.stop_s * fs)))
+        mask[seg] = True
+        assert np.count_nonzero(iq[seg] == 0) <= 1e-3 * (seg.stop - seg.start)  # no silent gaps in a label
+    assert not np.any(iq[~mask])  # no energy outside labels
+
+
+def test_lorawan_respects_400ms_dwell():
+    labels = [b for b, _ in LoRaWanNode(mean_interval_s=0.05).bursts(60.0, np.random.default_rng(0))]
+    assert max(b.stop_s - b.start_s for b in labels) <= 0.4

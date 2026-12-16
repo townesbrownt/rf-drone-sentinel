@@ -18,7 +18,8 @@ def render(emitters, duration_s, fs=32e6, fc=915e6, seed=0, noise=True):
     rng = np.random.default_rng(seed)
     n = int(round(duration_s * fs))
     if noise:
-        iq = ((rng.standard_normal(n) + 1j * rng.standard_normal(n)) * np.sqrt(0.5)).astype(np.complex64)
+        iq = rng.standard_normal(2 * n, dtype=np.float32).view(np.complex64)  # float32 pairs: no complex128 copy
+        iq *= np.float32(np.sqrt(0.5))
     else:
         iq = np.zeros(n, np.complex64)
     labels = []
@@ -29,9 +30,12 @@ def render(emitters, duration_s, fs=32e6, fc=915e6, seed=0, noise=True):
             if abs(offset) + burst.bw_hz / 2 > fs / 2 or i0 >= n:
                 continue
             x = wave(fs, rng)[: n - i0]
-            mix = np.exp(1j * (2 * np.pi * offset / fs * np.arange(len(x)) + rng.uniform(0, 2 * np.pi)))
             amp = np.sqrt(10 ** (burst.snr_db / 10) * burst.bw_hz / fs)
-            iq[i0 : i0 + len(x)] += (amp * x * mix).astype(np.complex64)
+            mix = np.exp(1j * (2 * np.pi * offset / fs * np.arange(len(x)) + rng.uniform(0, 2 * np.pi)))
+            mix = mix.astype(np.complex64)
+            mix *= x
+            mix *= np.float32(amp)
+            iq[i0 : i0 + len(x)] += mix
             labels.append(replace(burst, start_s=i0 / fs, stop_s=(i0 + len(x)) / fs))
     labels.sort(key=lambda b: b.start_s)
     return iq, labels

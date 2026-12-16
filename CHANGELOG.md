@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed (from independent M1 review)
+- Noise generated as float32 pairs viewed as complex64: peak memory for a 1 s, 32 MS/s scene drops from ~1.5 GB to the output size.
+- Burst mixing done in complex64 in place; RFID envelope smoothing uses an O(n) moving average instead of `np.convolve`.
+- LoRaWAN SF10 uplinks capped to the 400 ms US915 dwell limit (4.5% exceeded it before).
+- Tests strengthened: telemetry slots checked by position, SNR calibration also at 32 MS/s and for GFSK, new label-vs-rendered-energy test, LoRaWAN dwell test (31 tests total).
+
 ### Added
 - Band scene simulator `sentinel.sim` (milestone M1):
   - `waveforms`: phase-continuous LoRa frames (preamble, sync word, downchirps, payload) and 2-FSK/GFSK.

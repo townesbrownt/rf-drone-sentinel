@@ -8,6 +8,7 @@ Rendering (placement, SNR scaling, noise) is done by sentinel.sim.scene.
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 
 from .waveforms import fsk_freq, lora_freq, lora_payload_len, to_iq
 
@@ -112,7 +113,9 @@ class LoRaWanNode:
         out = []
         for t in _poisson_times(duration_s, self.mean_interval_s, rng):
             ch, sf = int(rng.integers(64)), int(rng.integers(7, 11))
-            toa = (8 + 4.25 + int(rng.integers(20, 41))) * 2**sf / 125e3
+            sym_s = 2**sf / 125e3
+            max_payload = min(40, int(0.4 / sym_s - 12.25))  # 400 ms dwell limit (US915)
+            toa = (8 + 4.25 + int(rng.integers(20, max_payload + 1))) * sym_s
             out.append((Burst(self.name, "lorawan", 902.3e6 + 0.2e6 * ch + self.cfo_hz, t, t + toa,
                               self.snr_db, 125e3, ch), _lora(sf, 125e3, toa)))
         return out
@@ -142,7 +145,7 @@ class RfidReader:
                 bits = rng.integers(0, 2, cmd // tari + 1)
                 env[c0 : c0 + cmd] = np.repeat(np.where(bits, 1.0, 0.1), tari)[: len(env[c0 : c0 + cmd])]
             k = max(1, tari // 4)  # soften edges so the spectrum stays inside the channel
-            env = np.convolve(env, np.ones(k) / k, mode="same")
+            env = uniform_filter1d(env, k)  # O(n) moving average
             return (env / np.sqrt(np.mean(env**2))).astype(np.complex64)
 
         out, t, i = [], 0.0, 0
