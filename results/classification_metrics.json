@@ -16,7 +16,8 @@
   "n_channels",
   "same_freq_frac",
   "cadence_score",
-  "near_zwave"
+  "near_zwave",
+  "clock_count"
  ],
  "train_scenes": 30,
  "test_scenes": 20,
@@ -40,58 +41,58 @@
   "drone_free_seconds": 23.0
  },
  "gbm": {
-  "detection_recall": 0.9349775784753364,
-  "detection_precision": 0.9318435754189944,
+  "detection_recall": 0.9383408071748879,
+  "detection_precision": 0.9362416107382551,
   "burst_recall_1_drone": 0.8060836501901141,
   "elrs_bursts_1_drone": 263,
-  "burst_recall_2_drone": 0.7911832946635731,
+  "burst_recall_2_drone": 0.7958236658932715,
   "elrs_bursts_2_drone": 862,
   "drone_scenes": 14,
   "drone_scenes_alerted": 14,
   "ttfd_ms_min": 21.7485625,
   "ttfd_ms_median": 59.353453124999994,
   "ttfd_ms_max": 178.60265625,
-  "false_alert_episodes": 6,
+  "false_alert_episodes": 4,
   "drone_free_seconds": 23.0,
   "confusion": [
    [
-    834,
+    837,
     40,
-    2,
-    15,
     1,
+    14,
+    0,
     0
    ],
    [
-    44,
-    3364,
-    19,
-    292,
-    82,
+    41,
+    3359,
+    31,
+    300,
+    70,
     0
    ],
    [
     2,
-    28,
+    29,
     192,
-    19,
+    18,
     0,
     0
    ],
    [
-    15,
-    430,
-    18,
-    315,
-    10,
+    14,
+    433,
+    16,
+    316,
+    9,
     0
    ],
    [
+    0,
+    0,
     0,
     1,
-    0,
-    2,
-    39,
+    41,
     0
    ],
    [
@@ -104,12 +105,27 @@
    ]
   ],
   "recall_by_class": {
-   "elrs": 0.9349775784753364,
-   "lorawan": 0.8850302551960011,
+   "elrs": 0.9383408071748879,
+   "lorawan": 0.8837148118916075,
    "rfid": 0.7966804979253111,
-   "ami": 0.399746192893401,
-   "zwave": 0.9285714285714286,
+   "ami": 0.4010152284263959,
+   "zwave": 0.9761904761904762,
    "noise": null
   }
+ },
+ "gated": {
+  "detection_recall": 0.8004484304932735,
+  "detection_precision": 0.9635627530364372,
+  "burst_recall_1_drone": 0.7072243346007605,
+  "elrs_bursts_1_drone": 263,
+  "burst_recall_2_drone": 0.6380510440835266,
+  "elrs_bursts_2_drone": 862,
+  "drone_scenes": 14,
+  "drone_scenes_alerted": 14,
+  "ttfd_ms_min": 24.3875,
+  "ttfd_ms_median": 89.36945312499999,
+  "ttfd_ms_max": 258.60265624999994,
+  "false_alert_episodes": 1,
+  "drone_free_seconds": 23.0
  }
 }

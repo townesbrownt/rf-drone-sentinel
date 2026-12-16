@@ -43,14 +43,16 @@ Noise only: 3 false bursts in 40 s (270/h, 95% upper bound 698/h).
 
 **Drone vs everything else** (20 test scenes of 0.5 s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus 40 drone-free scenes):
 
-| | Rules baseline | Gradient boosting |
-|---|---|---|
-| ELRS bursts recognised, 1 drone (263 bursts) | 57% | 81% |
-| ELRS bursts recognised, 2 drones at once (862 bursts) | 43% | 79% |
-| Detections called "drone" that really are | 97% | 93% |
-| Drone scenes with a correct alert | 12/14 | 14/14 |
-| Median / max time to first correct alert | 174 / 495 ms | 59 / 179 ms |
-| False alert episodes in 23 s drone-free | 0 | 6 |
+| | Rules baseline | Gradient boosting | Boosting + clock gate |
+|---|---|---|---|
+| ELRS bursts recognised, 1 drone (263 bursts) | 57% | 81% | 71% |
+| ELRS bursts recognised, 2 drones at once (862 bursts) | 43% | 80% | 64% |
+| Detections called "drone" that really are | 97% | 94% | 96% |
+| Drone scenes with a correct alert | 12/14 | 14/14 | 14/14 |
+| Median / max time to first correct alert | 174 / 495 ms | 59 / 179 ms | 89 / 259 ms |
+| False alert episodes in 23 s drone-free | 0 | 4 | 1 |
+
+The gate keeps a burst as "drone" only if similar recent bursts follow a regular packet clock (checked per burst, so two interleaved drones still pass); smart meters and LoRaWAN transmit at random times and fail it. Its threshold was picked by cross-validation on training scenes, never on the test scenes.
 
 Per-class confusion for the learned model (per detection):
 

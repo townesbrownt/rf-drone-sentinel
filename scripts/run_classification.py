@@ -6,6 +6,8 @@ Usage: uv run python scripts/run_classification.py
 """
 
 import json
+import pathlib
+import pickle
 
 import matplotlib
 
@@ -16,7 +18,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import confusion_matrix
 
 from sentinel.bench import FREE_SEEDS, SCENE_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
-from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, rules, truth
+from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, gated, rules, truth
 from sentinel.dsp import channelize, detect
 from sentinel.metrics import overlaps
 from sentinel.sim import WIDEBAND, render
@@ -25,6 +27,19 @@ FS, FC = WIDEBAND["fs"], WIDEBAND["fc"]
 
 
 def run_scene(seed, n_drones=None):
+    """Cached in results/cache/ (gitignored): the DSP is deterministic, so reruns only redo classification."""
+    path = pathlib.Path(f"results/cache/scene_{seed}_{n_drones}.pkl")
+    if path.exists():
+        out = pickle.loads(path.read_bytes())
+        out["x"] = features(out["dets"])  # features are cheap; recompute so feature changes need no DSP rerun
+        return out
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out = _run_scene(seed, n_drones)
+    path.write_bytes(pickle.dumps(out))
+    return out
+
+
+def _run_scene(seed, n_drones=None):
     ems = scene_emitters(seed, n_drones)
     iq, labels = render(ems, SCENE_S, seed=seed, **WIDEBAND)
     dets = sorted(detect(channelize(iq), FS, FC), key=lambda d: d.start_s)
@@ -76,8 +91,10 @@ def main():
     gbm_preds = [gbm.predict(sc["x"]) if len(sc["x"]) else np.array([], str) for sc in test]
     res_rules = score(test, [rules(sc["x"]) for sc in test])
     res_gbm = score(test, gbm_preds)
+    res_gated = score(test, [gated(q, sc["x"]) if len(q) else q for q, sc in zip(gbm_preds, test)])
     free = [run_scene(s, n_drones=0) for s in FREE_SEEDS]
-    for res, fn in ((res_rules, rules), (res_gbm, lambda x: gbm.predict(x) if len(x) else np.array([], str))):
+    gbm_fn = lambda x: gbm.predict(x) if len(x) else np.array([], str)  # noqa: E731
+    for res, fn in ((res_rules, rules), (res_gbm, gbm_fn), (res_gated, lambda x: gated(gbm_fn(x), x) if len(x) else gbm_fn(x))):
         res["false_alert_episodes"] += sum(false_alert_episodes(sc, fn(sc["x"])) for sc in free)
         res["drone_free_seconds"] += len(free) * SCENE_S
     y = np.concatenate([sc["y"] for sc in test])
@@ -87,7 +104,7 @@ def main():
                                   for i, c in enumerate(CLASSES)}
     res = dict(classes=CLASSES, features=FEATURES, train_scenes=len(train), test_scenes=len(test),
                scene_s=SCENE_S, train_detections=len(yt), test_detections=len(y),
-               test_labels=sum(len(sc["labels"]) for sc in test), rules=res_rules, gbm=res_gbm)
+               test_labels=sum(len(sc["labels"]) for sc in test), rules=res_rules, gbm=res_gbm, gated=res_gated)
     with open("results/classification_metrics.json", "w") as f:
         json.dump(res, f, indent=1)
     fig, ax = plt.subplots(figsize=(6.5, 5.5))

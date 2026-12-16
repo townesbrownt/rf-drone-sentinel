@@ -1,6 +1,6 @@
 import numpy as np
 
-from sentinel.classify import FEATURES, alerts, features, rules, truth
+from sentinel.classify import FEATURES, alerts, features, gated, rules, truth
 from sentinel.dsp import Detection, channelize, detect
 from sentinel.sim import ElrsLink, ZWaveNode, render
 
@@ -41,3 +41,17 @@ def test_end_to_end_elrs_is_flagged_and_zwave_is_not():
     warm = np.array([d.start_s > 0.05 for d in dets])  # causal features need ~3 hops of history
     assert np.mean(p[(y == "elrs") & warm] == "elrs") > 0.9
     assert np.all(p[y == "zwave"] == "other")
+
+
+def test_clock_gate_passes_interleaved_drones_and_blocks_random_traffic():
+    # two same-rate hoppers offset by 2.5 ms: cadence over the mix is irregular, each burst's own clock is not
+    a = [_det(i * 5e-3, 903.5e6 + 0.6e6 * (7 * (i // 4) % 40)) for i in range(20)]
+    b = [_det(2.5e-3 + i * 5e-3, 904.1e6 + 0.6e6 * (11 * (i // 4) % 39)) for i in range(20)]
+    dets = sorted(a + b, key=lambda d: d.start_s)
+    x = features(dets)
+    assert x[-1, FEATURES.index("clock_count")] >= 2
+    assert gated(["elrs"] * len(dets), x)[-1] == "elrs"
+    rng = np.random.default_rng(1)
+    rand = [_det(t, 903e6 + 0.4e6 * rng.integers(60)) for t in np.sort(rng.uniform(0, 0.2, 30))]
+    xr = features(rand)
+    assert np.mean(gated(["elrs"] * len(rand), xr) == "elrs") < 0.3

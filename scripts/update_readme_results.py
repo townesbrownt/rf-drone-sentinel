@@ -12,7 +12,7 @@ from sentinel.bench import FREE_SEEDS
 def section():
     d = json.load(open("results/detection_metrics.json"))
     c = json.load(open("results/classification_metrics.json"))
-    r, g, na = c["rules"], c["gbm"], d["noise_only"]
+    r, g, h, na = c["rules"], c["gbm"], c["gated"], d["noise_only"]
     pct = lambda v: f"{100 * v:.0f}%"  # noqa: E731
     pd = lambda m, snr: next(x["pd"] for x in d["pd_vs_snr"][m] if x["snr_db"] == snr)  # noqa: E731
     rows = "".join(f"| {m} | {pd(m, -3):.2f} | {pd(m, 0):.2f} | {pd(m, 3):.2f} |\n" for m in d["pd_vs_snr"])
@@ -30,14 +30,16 @@ Noise only: {na['false_detections']} false bursts in {na['seconds']:.0f} s ({na[
 
 **Drone vs everything else** ({c['test_scenes']} test scenes of {c['scene_s']} s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus {len(FREE_SEEDS)} drone-free scenes):
 
-| | Rules baseline | Gradient boosting |
-|---|---|---|
-| ELRS bursts recognised, 1 drone ({r['elrs_bursts_1_drone']} bursts) | {pct(r['burst_recall_1_drone'])} | {pct(g['burst_recall_1_drone'])} |
-| ELRS bursts recognised, 2 drones at once ({r['elrs_bursts_2_drone']} bursts) | {pct(r['burst_recall_2_drone'])} | {pct(g['burst_recall_2_drone'])} |
-| Detections called "drone" that really are | {pct(r['detection_precision'])} | {pct(g['detection_precision'])} |
-| Drone scenes with a correct alert | {r['drone_scenes_alerted']}/{r['drone_scenes']} | {g['drone_scenes_alerted']}/{g['drone_scenes']} |
-| Median / max time to first correct alert | {r['ttfd_ms_median']:.0f} / {r['ttfd_ms_max']:.0f} ms | {g['ttfd_ms_median']:.0f} / {g['ttfd_ms_max']:.0f} ms |
-| False alert episodes in {g['drone_free_seconds']:.0f} s drone-free | {r['false_alert_episodes']} | {g['false_alert_episodes']} |
+| | Rules baseline | Gradient boosting | Boosting + clock gate |
+|---|---|---|---|
+| ELRS bursts recognised, 1 drone ({r['elrs_bursts_1_drone']} bursts) | {pct(r['burst_recall_1_drone'])} | {pct(g['burst_recall_1_drone'])} | {pct(h['burst_recall_1_drone'])} |
+| ELRS bursts recognised, 2 drones at once ({r['elrs_bursts_2_drone']} bursts) | {pct(r['burst_recall_2_drone'])} | {pct(g['burst_recall_2_drone'])} | {pct(h['burst_recall_2_drone'])} |
+| Detections called "drone" that really are | {pct(r['detection_precision'])} | {pct(g['detection_precision'])} | {pct(h['detection_precision'])} |
+| Drone scenes with a correct alert | {r['drone_scenes_alerted']}/{r['drone_scenes']} | {g['drone_scenes_alerted']}/{g['drone_scenes']} | {h['drone_scenes_alerted']}/{h['drone_scenes']} |
+| Median / max time to first correct alert | {r['ttfd_ms_median']:.0f} / {r['ttfd_ms_max']:.0f} ms | {g['ttfd_ms_median']:.0f} / {g['ttfd_ms_max']:.0f} ms | {h['ttfd_ms_median']:.0f} / {h['ttfd_ms_max']:.0f} ms |
+| False alert episodes in {g['drone_free_seconds']:.0f} s drone-free | {r['false_alert_episodes']} | {g['false_alert_episodes']} | {h['false_alert_episodes']} |
+
+The gate keeps a burst as "drone" only if similar recent bursts follow a regular packet clock (checked per burst, so two interleaved drones still pass); smart meters and LoRaWAN transmit at random times and fail it. Its threshold was picked by cross-validation on training scenes, never on the test scenes.
 
 Per-class confusion for the learned model (per detection):
 

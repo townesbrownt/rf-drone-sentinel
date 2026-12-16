@@ -12,7 +12,7 @@ from .metrics import overlaps
 CONTEXT_S = 0.25  # long enough for 3 hops of the slowest ELRS mode (25 Hz, 80 ms dwell)
 CLASSES = ["elrs", "lorawan", "rfid", "ami", "zwave", "noise"]
 FEATURES = ["dur_ms", "bw_khz", "sweep", "snr_db", "n_similar", "n_channels", "same_freq_frac",
-            "cadence_score", "near_zwave"]
+            "cadence_score", "near_zwave", "clock_count"]
 ZWAVE_HZ = (908.4e6, 916.0e6)  # fixed Z-Wave channels (verified-specs.md 3)
 
 
@@ -38,9 +38,19 @@ def features(dets):
             if base > 0:
                 r = iv / base
                 cadence = float(np.mean(np.abs(r - np.round(r)) < 0.1))  # regular clock -> intervals near multiples
+        # Packet clock seen from this burst: P = gap to the latest similar burst on the same channel
+        # (ELRS sends 2-4 packets per hop). Count similar bursts sitting on multiples of P. Works when two
+        # drones interleave, unlike cadence_score, because each burst checks only against its own clock.
+        clock = 0
+        prev = sim[(sim != i) & (np.abs(f[sim] - f[i]) < 62.5e3)]
+        if len(prev):
+            per = starts[i] - starts[prev[-1]]
+            if per > 0:
+                r = (starts[i] - starts[sim[sim != i]]) / per
+                clock = int(np.sum((r > 0.5) & (np.abs(r - np.round(r)) < 0.05)))
         out[i] = [dur[i] * 1e3, bw[i] / 1e3, d.sweep, d.snr_db, len(sim),
                   len(np.unique(np.round(f[sim] / 125e3))), float(np.mean(np.abs(f[sim] - f[i]) < 62.5e3)),
-                  cadence, float(min(abs(f[i] - z) for z in ZWAVE_HZ) < 125e3)]
+                  cadence, float(min(abs(f[i] - z) for z in ZWAVE_HZ) < 125e3), clock]
     return out
 
 
@@ -81,3 +91,14 @@ def alerts(dets, is_drone, window_s=CONTEXT_S, min_bursts=3, min_channels=2):
         if len(recent) >= min_bursts and len(set(recent)) >= min_channels:
             out.append(t)
     return out
+
+
+CADENCE_GATE, CLOCK_GATE = 0.5, 2  # chosen by 5-fold cross-validation on training scenes only (design log)
+
+
+def gated(pred, x):
+    """Learned prediction, but a burst only counts as a drone if its recent similar bursts keep a regular
+    packet clock (cadence_score), or line up with its own clock when two drones interleave (clock_count). Smart-meter and LoRaWAN traffic is random-access, so it fails this physical test."""
+    regular = ((x[:, FEATURES.index("cadence_score")] >= CADENCE_GATE)
+               | (x[:, FEATURES.index("clock_count")] >= CLOCK_GATE))
+    return np.where((np.asarray(pred) == "elrs") & regular, "elrs", "other")

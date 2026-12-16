@@ -4,6 +4,11 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- Packet-clock gate on the learned classifier (`classify.gated`, new feature `clock_count`): false drone alerts in 23 s of drone-free traffic drop from 4 to 1; all 14 test drone scenes still alert (median 89 ms). Thresholds chosen by grouped cross-validation on training scenes only.
+- Scene cache in `results/cache/` (gitignored): reruns of `run_classification.py` skip the DSP.
+- README results table gains a third column for the gated model.
+
 ### Fixed (from independent M2 review)
 - Burst recall is now counted per labelled ELRS burst (any overlapping detection classified as drone), not per detection fragment. Learned-model recall drops from 93% (per detection) to 81% (1 drone) and 79% (2 drones).
 - Time to first alert only counts alerts triggered by real ELRS bursts, so a confuser false alert can no longer shorten it or mark a missed drone as found.
