@@ -55,3 +55,16 @@ One entry per decision: date, decision, why, alternatives rejected.
 ## 2026-12-16: Per-burst Pd and false alarms measured, with an upper bound
 - **Decision:** Pd = fraction of labelled bursts overlapped (time within one frame, frequency extents) by a detection. False alarms counted on noise-only scenes; when the count is small the 95% Poisson upper bound per hour is reported too.
 - **Why:** A count of zero over 40 s does not mean zero per hour. Quoting the bound keeps README numbers honest.
+
+## 2026-12-16: Hysteresis detection and profile-based bandwidth
+- **Decision:** Seeds at Pfa 1e-6 per cell, grown through cells above a Pfa 1e-4 threshold. Bandwidth = channels whose burst-average excess power is within 6 dB of the strongest channel.
+- **Why:** With a single threshold, a confuser at 3-8 dB flickered across it and one 40 ms LoRaWAN uplink became 10-20 detections, which wrecked duration features. Hysteresis is the classic fix (same idea as Canny edges). Growth also picked up PFB edge leakage in neighbouring channels, so a 125 kHz uplink measured 375-500 kHz; the power-profile rule restores 125-250 kHz.
+- **Cost, measured:** false alarms on pure noise rose from 0 to 3 in 40 s (270/h, 95% bound 700/h) because grown blobs pass the 2-frame minimum more often. Single false bursts cannot raise a drone alert (next entry).
+- **Known limit:** weak narrowband confusers still fragment in busy scenes. Next fix if it matters: a second, slower detection path (about 1 ms averaging) for narrowband emitters.
+
+## 2026-12-16: Causal hop-pattern features, two classifiers, link-level alerts
+- **Decision:** Features per detection use only detections from the previous 250 ms: duration, bandwidth, chirp sweep, SNR, count of similar bursts (same bandwidth class, duration within 40%), distinct channels among them, fraction on the same frequency, cadence regularity (intervals near integer multiples of the median), and closeness to the fixed Z-Wave channels. A drone alert needs 3 drone-classified bursts on 2+ channels within 250 ms.
+- **Why:** Causal features mean the answer is available when the burst ends, so time-to-first-detection is honest and the logic could run in streaming firmware. 250 ms covers three hops of the slowest ELRS mode (80 ms dwell). The alert rule turns per-burst errors into a link-level decision, which is what an operator acts on.
+- **Two classifiers:** a hand-written rule (wide, short, numerous, multi-channel, clock-regular) with thresholds taken from the specs, and scikit-learn HistGradientBoosting trained on 30 scenes and tested on 20 different ones plus 40 drone-free scenes.
+- **Measured tradeoff (results/classification_metrics.json):** gradient boosting finds far more drone bursts (93% vs 57%) and alerts faster (median 46 ms vs 180 ms) but raised 6 false alert episodes in 23 s of drone-free traffic; the rules raised none. Neither is "the answer" yet; the README shows both.
+- **Rejected:** non-causal features using the whole capture (better numbers, but not deployable and would inflate TTFD claims); deep learning on spectrogram patches (needs far more data, is harder to explain, and does not map to the FPGA story).

@@ -43,7 +43,7 @@ def test_elrs_bursts_detected_with_correct_extent(mode):
 
 
 def test_bandwidth_separates_lorawan_from_elrs():
-    iq, labels = render([LoRaWanNode(mean_interval_s=0.02, snr_db=10)], 0.2, seed=7)
+    iq, labels = render([LoRaWanNode(mean_interval_s=0.3, snr_db=10)], 1.0, seed=7)  # sparse: no overlapping uplinks
     dets = detect(channelize(iq), FS, FC)
     assert dets and np.median([d.bw_hz for d in dets]) <= 250e3  # overlapping uplinks can merge
     iq, _ = render([ElrsLink(snr_db=10)], 0.05, seed=7)

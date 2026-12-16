@@ -47,8 +47,8 @@ class Detection:
     sweep: float  # std of the per-frame peak channel, in channels: high for chirps
 
 
-def detect(y, fs, fc, avg=8, pfa=1e-6, nbhd=33, min_frames=2, merge_gap=2):
-    """Order-statistic CFAR over frequency, then connected-component burst extraction.
+def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, merge_gap=2):
+    """Order-statistic CFAR over frequency with hysteresis, then connected-component burst extraction.
 
     Power is averaged over `avg` channel samples (64 us at 32 MS/s). Noise floor per cell is the median
     of `nbhd` neighbouring channels in the same frame, so it tracks band ripple and survives a few
@@ -59,9 +59,16 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, nbhd=33, min_frames=2, merge_gap=2):
     p = p.reshape(-1, avg, m).mean(axis=1)
     floor = ndimage.median_filter(p, size=(1, nbhd), mode="wrap")
     g = stats.gamma(avg, scale=1.0 / avg)
-    alpha = g.isf(pfa) / g.median()
-    hit = p > alpha * floor
-    hit = ndimage.binary_closing(hit, structure=np.ones((3, 3)))  # bridge chirp steps and 1-frame gaps
+    ratio = p / floor
+    seed = ratio > g.isf(pfa) / g.median()
+    # Hysteresis: grow each seed through cells above a much lower threshold, so a weak burst that
+    # flickers around the high threshold is extracted whole instead of as dozens of fragments.
+    hit = ndimage.binary_closing(ratio > g.isf(pfa_grow) / g.median(), structure=np.ones((3, 3)))
+    lab, _ = ndimage.label(hit, structure=np.ones((3, 3)))
+    keep = np.zeros(lab.max() + 1, bool)
+    keep[np.unique(lab[seed & hit])] = True
+    keep[0] = False
+    hit = keep[lab]
     lab, _ = ndimage.label(hit, structure=np.ones((3, 3)))
     # A slow chirp's wrap from top to bottom of its band splits it into one blob per symbol:
     # merge blobs whose channel ranges overlap and whose time gap is <= merge_gap frames.
@@ -69,7 +76,7 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, nbhd=33, min_frames=2, merge_gap=2):
     merged = []
     for b in boxes:
         for mb in reversed(merged[-64:]):  # shortcut: only recent boxes checked; fine below ~64 concurrent bursts
-            if b[0] - mb[1] <= merge_gap and b[2] < mb[3] and mb[2] < b[3]:
+            if b[0] - mb[1] <= merge_gap and b[2] <= mb[3] and mb[2] <= b[3]:  # overlapping or adjacent channels
                 mb[1], mb[2], mb[3] = max(mb[1], b[1]), min(mb[2], b[2]), max(mb[3], b[3])
                 break
         else:
@@ -83,6 +90,11 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, nbhd=33, min_frames=2, merge_gap=2):
         on = hit[t0:t1, k0:k1]
         snr = (p[t0:t1, k0:k1] / floor[t0:t1, k0:k1])[on].mean() - 1
         peaks = (p[t0:t1, k0:k1].argmax(axis=1) + k0).astype(float)
-        dets.append(Detection(t0 * frame_s, t1 * frame_s, float((freqs[k0] + freqs[k1 - 1]) / 2),
-                              (k1 - k0) * ch_hz, float(10 * np.log10(max(snr, 1e-3))), float(peaks.std())))
+        # Bandwidth: channels whose burst-average excess power is within 6 dB of the strongest one.
+        # The blob itself is wider: hysteresis growth picks up filter-edge leakage in neighbouring channels.
+        prof = np.maximum((p[t0:t1, k0:k1] - floor[t0:t1, k0:k1]).mean(axis=0), 0)
+        occ = np.flatnonzero(prof >= prof.max() / 4) + k0
+        dets.append(Detection(t0 * frame_s, t1 * frame_s, float((freqs[occ[0]] + freqs[occ[-1]]) / 2),
+                              (occ[-1] - occ[0] + 1) * ch_hz, float(10 * np.log10(max(snr, 1e-3))),
+                              float(peaks.std())))
     return dets

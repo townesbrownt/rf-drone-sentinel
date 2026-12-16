@@ -3,7 +3,11 @@ name = "rf-drone-sentinel"
 version = "0.0.1"
 description = "Receive-only detector for frequency-hopping drone control links in the 902-928 MHz band"
 requires-python = ">=3.13"
-dependencies = ["numpy", "scipy"]
+dependencies = [
+    "numpy",
+    "scikit-learn>=1.10.0",
+    "scipy",
+]
 
 [dependency-groups]
 dev = ["pytest", "matplotlib"]

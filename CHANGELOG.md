@@ -4,6 +4,16 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (M2, classification)
+- `sentinel.classify`: causal hop-pattern features, spec-based rules baseline, link-level alert logic.
+- `sentinel.bench`: fixed benchmark scenes (30 train, 20 test, 40 drone-free) with 0-2 ELRS links among confusers.
+- `scripts/run_classification.py` -> `results/classification_metrics.json`, `docs/img/confusion.png`: rules vs gradient boosting (scikit-learn), burst recall/precision, 2-drone recall, time to first alert, false alerts.
+- README results section generated from the result files.
+- `tests/test_classify.py`.
+
+### Changed
+- Detector uses hysteresis (seed Pfa 1e-6, grow 1e-4) and a power-profile bandwidth estimate; weak bursts no longer split into fragments. Noise-only false bursts rose from 0 to 3 per 40 s (documented in the design log).
+
 ### Added (M2, detection front end)
 - `sentinel.dsp`: 256-channel critically sampled polyphase channelizer (golden model for the FPGA) and order-statistic CFAR detector with burst extraction (time, centre frequency, bandwidth, SNR, chirp sweep).
 - `sentinel.metrics`: label matching for Pd and false-alarm scoring.
