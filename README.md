@@ -19,6 +19,11 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 
 See [docs/BRIEF.md](docs/BRIEF.md) for the full brief and milestones, [docs/design-log.md](docs/design-log.md) for design decisions, and [CHANGELOG.md](CHANGELOG.md) for history.
 
+## Simulator (milestone M1)
+Two simulated drone links (ELRS 200 Hz LoRa and 1000 Hz GFSK) among LoRaWAN, RFID, smart-meter and Z-Wave traffic, with ground-truth boxes. Regenerate with `uv run python scripts/plot_scene.py`.
+
+![Simulated scene](docs/img/scene.png)
+
 ## Quick start
 ```
 uv sync
