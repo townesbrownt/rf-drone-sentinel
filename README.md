@@ -24,10 +24,11 @@ Two simulated drone links (ELRS 200 Hz LoRa and 1000 Hz GFSK) among LoRaWAN, RFI
 
 ![Simulated scene](docs/img/scene.png)
 
+<!-- results:start -->
 ## Results so far (milestone M2, floating point, simulated data)
-All numbers come from `scripts/run_detection_metrics.py` and `scripts/run_classification.py` (fixed seeds) and are stored in `results/`. They describe synthetic scenes, not real captures.
+All numbers come from `scripts/run_detection_metrics.py` and `scripts/run_classification.py` (fixed seeds), are stored in `results/`, and are copied here by `scripts/update_readme_results.py`. They describe synthetic scenes, not real captures.
 
-**Burst detection** (256-channel PFB + CFAR, per burst):
+**Burst detection** (256-channel PFB + CFAR, per labelled burst):
 
 | ELRS mode | Pd at -3 dB | Pd at 0 dB | Pd at +3 dB |
 |---|---|---|---|
@@ -44,16 +45,17 @@ Noise only: 3 false bursts in 40 s (270/h, 95% upper bound 698/h).
 
 | | Rules baseline | Gradient boosting |
 |---|---|---|
-| ELRS bursts recognised | 57% | 93% |
-| Precision of "drone" bursts | 97% | 92% |
-| ELRS bursts recognised, 2 drones at once | 54% | 94% |
-| Drone scenes alerted | 13/14 | 14/14 |
-| Median / max time to first alert | 180 / 433 ms | 46 / 179 ms |
-| False alert episodes, 23 s drone-free | 0 | 6 |
+| ELRS bursts recognised, 1 drone (263 bursts) | 57% | 81% |
+| ELRS bursts recognised, 2 drones at once (862 bursts) | 43% | 79% |
+| Detections called "drone" that really are | 97% | 93% |
+| Drone scenes with a correct alert | 12/14 | 14/14 |
+| Median / max time to first correct alert | 174 / 495 ms | 59 / 179 ms |
+| False alert episodes in 23 s drone-free | 0 | 6 |
 
-The learned model is faster and finds more bursts; the rules never false-alerted. Closing that gap is open work. Per-class confusion for the learned model:
+Per-class confusion for the learned model (per detection):
 
 ![Confusion matrix](docs/img/confusion.png)
+<!-- results:end -->
 
 ## Quick start
 ```

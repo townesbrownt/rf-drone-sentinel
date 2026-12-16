@@ -3,7 +3,7 @@
   "fs": 32000000.0,
   "channels": 256,
   "avg_frames": 8,
-  "pfa_per_cell": 1e-06
+  "pfa_per_cell_nominal": 1e-06
  },
  "pd_vs_snr": {
   "lora25": [

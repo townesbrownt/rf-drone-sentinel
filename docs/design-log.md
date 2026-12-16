@@ -68,3 +68,8 @@ One entry per decision: date, decision, why, alternatives rejected.
 - **Two classifiers:** a hand-written rule (wide, short, numerous, multi-channel, clock-regular) with thresholds taken from the specs, and scikit-learn HistGradientBoosting trained on 30 scenes and tested on 20 different ones plus 40 drone-free scenes.
 - **Measured tradeoff (results/classification_metrics.json):** gradient boosting finds far more drone bursts (93% vs 57%) and alerts faster (median 46 ms vs 180 ms) but raised 6 false alert episodes in 23 s of drone-free traffic; the rules raised none. Neither is "the answer" yet; the README shows both.
 - **Rejected:** non-causal features using the whole capture (better numbers, but not deployable and would inflate TTFD claims); deep learning on spectrogram patches (needs far more data, is harder to explain, and does not map to the FPGA story).
+
+## 2026-12-16: Metric definitions tightened after independent review
+- **Burst recall per labelled burst, not per detection:** the first version divided by detections, so missed bursts vanished from the denominator and fragmented bursts counted several times. Correct definition dropped learned-model recall from 93% to 79-81%. Interview point: always define the denominator.
+- **Time to first *correct* alert:** alerts triggered only by confuser bursts no longer count toward TTFD.
+- **README numbers are generated** by `scripts/update_readme_results.py`, never typed.

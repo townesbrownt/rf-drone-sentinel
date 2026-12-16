@@ -22,10 +22,12 @@ def features(dets):
     dur = np.array([d.stop_s - d.start_s for d in dets])
     bw = np.array([d.bw_hz for d in dets])
     f = np.array([d.freq_hz for d in dets])
+    stops = starts + dur
     out = np.zeros((len(dets), len(FEATURES)))
     for i, d in enumerate(dets):
         lo = np.searchsorted(starts, d.start_s - CONTEXT_S)
         j = np.arange(lo, i + 1)
+        j = j[stops[j] <= stops[i]]  # causal: only bursts already finished when this one ends
         # "similar" = same bandwidth class and duration within +/-40%: candidates from the same emitter
         sim = j[(np.abs(bw[j] - bw[i]) <= 125e3) & (np.abs(dur[j] / dur[i] - 1) <= 0.4)]
         t = starts[sim]

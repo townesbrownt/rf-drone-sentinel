@@ -4,6 +4,13 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed (from independent M2 review)
+- Burst recall is now counted per labelled ELRS burst (any overlapping detection classified as drone), not per detection fragment. Learned-model recall drops from 93% (per detection) to 81% (1 drone) and 79% (2 drones).
+- Time to first alert only counts alerts triggered by real ELRS bursts, so a confuser false alert can no longer shorten it or mark a missed drone as found.
+- Blob merging repeats until stable (bridging boxes join both neighbours); detection times corrected for the PFB group delay.
+- Features ignore bursts still in progress when the current burst ends (strict causality).
+- `scripts/update_readme_results.py` regenerates the README results section from `results/*.json`.
+
 ### Added (M2, classification)
 - `sentinel.classify`: causal hop-pattern features, spec-based rules baseline, link-level alert logic.
 - `sentinel.bench`: fixed benchmark scenes (30 train, 20 test, 40 drone-free) with 0-2 ELRS links among confusers.

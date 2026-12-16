@@ -43,7 +43,7 @@ def false_alarms(n_scenes=160, dur=0.25):
 
 
 def main():
-    res = dict(config=dict(fs=FS, channels=256, avg_frames=8, pfa_per_cell=1e-6),
+    res = dict(config=dict(fs=FS, channels=256, avg_frames=8, pfa_per_cell_nominal=1e-6),
                pd_vs_snr={m: pd_curve(m) for m in MODES}, noise_only=false_alarms())
     with open("results/detection_metrics.json", "w") as f:
         json.dump(res, f, indent=1)

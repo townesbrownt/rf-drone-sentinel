@@ -1,0 +1,56 @@
+"""Regenerate the README results section from results/*.json, so README numbers never drift by hand.
+
+Usage: uv run python scripts/update_readme_results.py
+"""
+
+import json
+import re
+
+from sentinel.bench import FREE_SEEDS
+
+
+def section():
+    d = json.load(open("results/detection_metrics.json"))
+    c = json.load(open("results/classification_metrics.json"))
+    r, g, na = c["rules"], c["gbm"], d["noise_only"]
+    pct = lambda v: f"{100 * v:.0f}%"  # noqa: E731
+    pd = lambda m, snr: next(x["pd"] for x in d["pd_vs_snr"][m] if x["snr_db"] == snr)  # noqa: E731
+    rows = "".join(f"| {m} | {pd(m, -3):.2f} | {pd(m, 0):.2f} | {pd(m, 3):.2f} |\n" for m in d["pd_vs_snr"])
+    return f"""## Results so far (milestone M2, floating point, simulated data)
+All numbers come from `scripts/run_detection_metrics.py` and `scripts/run_classification.py` (fixed seeds), are stored in `results/`, and are copied here by `scripts/update_readme_results.py`. They describe synthetic scenes, not real captures.
+
+**Burst detection** (256-channel PFB + CFAR, per labelled burst):
+
+| ELRS mode | Pd at -3 dB | Pd at 0 dB | Pd at +3 dB |
+|---|---|---|---|
+{rows}
+Noise only: {na['false_detections']} false bursts in {na['seconds']:.0f} s ({na['per_hour']:.0f}/h, 95% upper bound {na['per_hour_95ub']:.0f}/h).
+
+![Pd vs SNR](docs/img/pd_vs_snr.png)
+
+**Drone vs everything else** ({c['test_scenes']} test scenes of {c['scene_s']} s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus {len(FREE_SEEDS)} drone-free scenes):
+
+| | Rules baseline | Gradient boosting |
+|---|---|---|
+| ELRS bursts recognised, 1 drone ({r['elrs_bursts_1_drone']} bursts) | {pct(r['burst_recall_1_drone'])} | {pct(g['burst_recall_1_drone'])} |
+| ELRS bursts recognised, 2 drones at once ({r['elrs_bursts_2_drone']} bursts) | {pct(r['burst_recall_2_drone'])} | {pct(g['burst_recall_2_drone'])} |
+| Detections called "drone" that really are | {pct(r['detection_precision'])} | {pct(g['detection_precision'])} |
+| Drone scenes with a correct alert | {r['drone_scenes_alerted']}/{r['drone_scenes']} | {g['drone_scenes_alerted']}/{g['drone_scenes']} |
+| Median / max time to first correct alert | {r['ttfd_ms_median']:.0f} / {r['ttfd_ms_max']:.0f} ms | {g['ttfd_ms_median']:.0f} / {g['ttfd_ms_max']:.0f} ms |
+| False alert episodes in {g['drone_free_seconds']:.0f} s drone-free | {r['false_alert_episodes']} | {g['false_alert_episodes']} |
+
+Per-class confusion for the learned model (per detection):
+
+![Confusion matrix](docs/img/confusion.png)
+"""
+
+
+def main():
+    s = open("README.md", encoding="utf-8").read()
+    s = re.sub(r"<!-- results:start -->.*<!-- results:end -->",
+               lambda _: "<!-- results:start -->\n" + section() + "<!-- results:end -->", s, flags=re.S)
+    open("README.md", "w", encoding="utf-8", newline="\n").write(s)
+
+
+if __name__ == "__main__":
+    main()

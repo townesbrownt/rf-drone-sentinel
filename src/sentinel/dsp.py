@@ -73,15 +73,21 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, mer
     # A slow chirp's wrap from top to bottom of its band splits it into one blob per symbol:
     # merge blobs whose channel ranges overlap and whose time gap is <= merge_gap frames.
     boxes = sorted([s[0].start, s[0].stop, s[1].start, s[1].stop] for s in ndimage.find_objects(lab))
-    merged = []
-    for b in boxes:
-        for mb in reversed(merged[-64:]):  # shortcut: only recent boxes checked; fine below ~64 concurrent bursts
-            if b[0] - mb[1] <= merge_gap and b[2] <= mb[3] and mb[2] <= b[3]:  # overlapping or adjacent channels
-                mb[1], mb[2], mb[3] = max(mb[1], b[1]), min(mb[2], b[2]), max(mb[3], b[3])
-                break
-        else:
-            merged.append(b)
+    while True:  # repeat until stable so a box that bridges two others joins them both
+        merged = []
+        for b in boxes:
+            for mb in reversed(merged[-64:]):  # shortcut: only recent boxes checked; fine below ~64 concurrent bursts
+                if b[0] - mb[1] <= merge_gap and b[2] <= mb[3] and mb[2] <= b[3]:  # overlapping or adjacent channels
+                    mb[0], mb[1] = min(mb[0], b[0]), max(mb[1], b[1])
+                    mb[2], mb[3] = min(mb[2], b[2]), max(mb[3], b[3])
+                    break
+            else:
+                merged.append(b)
+        if len(merged) == len(boxes):
+            break
+        boxes = sorted(merged)
     frame_s, ch_hz = avg * m / fs, fs / m
+    delay_s = (TAPS - 1) / 2 * m / fs  # PFB group delay: output frame n describes input centred 3.5 blocks later
     freqs = channel_freqs(fc, fs, m)
     dets = []
     for t0, t1, k0, k1 in merged:
@@ -94,7 +100,7 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, mer
         # The blob itself is wider: hysteresis growth picks up filter-edge leakage in neighbouring channels.
         prof = np.maximum((p[t0:t1, k0:k1] - floor[t0:t1, k0:k1]).mean(axis=0), 0)
         occ = np.flatnonzero(prof >= prof.max() / 4) + k0
-        dets.append(Detection(t0 * frame_s, t1 * frame_s, float((freqs[occ[0]] + freqs[occ[-1]]) / 2),
+        dets.append(Detection(t0 * frame_s + delay_s, t1 * frame_s + delay_s, float((freqs[occ[0]] + freqs[occ[-1]]) / 2),
                               (occ[-1] - occ[0] + 1) * ch_hz, float(10 * np.log10(max(snr, 1e-3))),
                               float(peaks.std())))
     return dets

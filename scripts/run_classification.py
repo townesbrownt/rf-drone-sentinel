@@ -18,6 +18,7 @@ from sklearn.metrics import confusion_matrix
 from sentinel.bench import FREE_SEEDS, SCENE_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
 from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, rules, truth
 from sentinel.dsp import channelize, detect
+from sentinel.metrics import overlaps
 from sentinel.sim import WIDEBAND, render
 
 FS, FC = WIDEBAND["fs"], WIDEBAND["fc"]
@@ -40,22 +41,26 @@ def score(scenes, preds):
     """Drone-vs-other per detection, burst recall by drone count, and link-level alerts."""
     y = np.concatenate([s["y"] for s in scenes]) == "elrs"
     p = np.concatenate(preds) == "elrs"
-    out = dict(burst_recall=float(p[y].mean()), burst_precision=float(y[p].mean()) if p.any() else None)
-    for n in (1, 2):
-        sel = [(s["y"] == "elrs", q == "elrs") for s, q in zip(scenes, preds) if s["n_drones"] == n]
-        yy, pp = np.concatenate([a for a, _ in sel]), np.concatenate([b for _, b in sel])
-        out[f"burst_recall_{n}_drone"] = float(pp[yy].mean())
+    out = dict(detection_recall=float(p[y].mean()), detection_precision=float(y[p].mean()) if p.any() else None)
+    for n in (1, 2):  # per labelled ELRS burst: recognised if any overlapping detection is classified elrs
+        rec = [any(qq == "elrs" and overlaps(d, lab) for d, qq in zip(s["dets"], q))
+               for s, q in zip(scenes, preds) if s["n_drones"] == n
+               for lab in s["labels"] if lab.kind.startswith("elrs")]
+        out[f"burst_recall_{n}_drone"] = float(np.mean(rec))
+        out[f"elrs_bursts_{n}_drone"] = len(rec)
     ttfd, false_alerts, free_s = [], 0, 0.0
     for s, q in zip(scenes, preds):
-        al = alerts(s["dets"], q == "elrs")
         if s["n_drones"] == 0:
             free_s += SCENE_S
             false_alerts += false_alert_episodes(s, q)
         else:
+            # time to first *correct* alert: only bursts that really are ELRS may trigger it
+            al = alerts(s["dets"], (q == "elrs") & (s["y"] == "elrs"))
             t0 = min(lab.start_s for lab in s["labels"] if lab.kind.startswith("elrs"))
             ttfd.append(al[0] - t0 if al else None)
     found = [t for t in ttfd if t is not None]
     out.update(drone_scenes=len(ttfd), drone_scenes_alerted=len(found),
+               ttfd_ms_min=float(np.min(found) * 1e3) if found else None,
                ttfd_ms_median=float(np.median(found) * 1e3) if found else None,
                ttfd_ms_max=float(np.max(found) * 1e3) if found else None,
                false_alert_episodes=false_alerts, drone_free_seconds=free_s)
