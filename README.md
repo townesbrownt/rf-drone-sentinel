@@ -18,3 +18,9 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 6. SystemVerilog channelizer, cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
 
 See [docs/BRIEF.md](docs/BRIEF.md) for the full brief and milestones, [docs/design-log.md](docs/design-log.md) for design decisions, and [CHANGELOG.md](CHANGELOG.md) for history.
+
+## Quick start
+```
+uv sync
+uv run pytest
+```

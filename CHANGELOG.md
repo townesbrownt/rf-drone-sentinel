@@ -5,6 +5,8 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Added
+- Python project skeleton: `pyproject.toml` (NumPy, SciPy; pytest and matplotlib for dev), `src/sentinel` package, `uv.lock`, smoke tests (`uv run pytest`).
+- Design log entries for the uv/src-layout choice and LF line endings.
 - Project brief (`docs/BRIEF.md`), working rules (`CLAUDE.md`), design log stub.
 - README with scope, guardrails and planned pipeline.
 - This changelog, and `.gitattributes` forcing LF line endings so Python, RTL and Vivado scripts diff cleanly across Windows and Linux.
