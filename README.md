@@ -2,7 +2,7 @@
 
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs the front end on an FPGA: a fixed-point polyphase channelizer verified bit-exact against a Python model.
 
-> Status: simulation pipeline working (milestones M1-M2). Fixed-point model and FPGA channelizer next. Every number here comes from a script in this repo that anyone can re-run.
+> Status: simulation pipeline, fixed-point model and FPGA channelizer working (milestones M1-M4). Demo page next. Every number here comes from a script in this repo that anyone can re-run.
 
 ## Scope
 - Detection and characterization only. Nothing here transmits, jams, or decodes control payloads.
@@ -65,6 +65,18 @@ Per-class confusion for the learned model (per detection):
 - Per-burst Pd, float vs fixed: 0.15 vs 0.15 at -3 dB / 1.00 vs 1.00 at +0 dB / 1.00 vs 1.00 at +3 dB.
 
 ![Bit-width study](docs/img/bitwidth.png)
+
+## RTL channelizer (milestone M4)
+`rtl/pfb_channelizer.sv`: 256-branch polyphase FIR (history in block RAM) feeding a streaming radix-2 single-path delay-feedback FFT (8 stages) and a ping-pong bit-reversal buffer. AXI-Stream style: one complex 12-bit sample in per clock, one complex 18-bit channel sample out per clock with the channel index in `tuser` and `tlast` on channel 255. The cocotb tests in `tb/` compare every output word against `sentinel.fixed` (a busy ELRS + LoRaWAN scene with random input gaps, full-scale random input, and a reset in the middle of a block): bit-exact in Icarus; Verilator runs in CI.
+
+Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado 2026.2), collected by `scripts/collect_synth.py`:
+
+| Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
+|---|---|---|---|---|---|---|
+| Artix-7 XC7A35T (-1) | 3141 (15.1%) | 1331 | 44 (49%) | 6.5 | 100 MHz | 106 MHz |
+| Kria K26 (Zynq UltraScale+, -2LV) | 2934 (2.5%) | 1370 | 44 (4%) | 6.5 | 250 MHz | 254 MHz |
+
+One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
 
 <!-- results:end -->
 

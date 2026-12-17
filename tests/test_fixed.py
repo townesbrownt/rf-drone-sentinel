@@ -81,3 +81,18 @@ def test_golden_vectors_are_frozen():
     rng = np.random.default_rng(12345)
     i, q = rng.integers(-2047, 2048, 256 * 12), rng.integers(-2047, 2048, 256 * 12)
     assert _h(*channelize_fx(i, q, cfg)) == "8e7d3b01e1acdac3"
+
+
+def test_default_config_can_never_saturate_inside_the_channelizer():
+    """Worst-case bound, so the RTL's saturation logic is a guard, not a path any 12-bit input reaches.
+    Every FFT stage output has complex magnitude <= the largest (|a| + |b|) / 2 of the stage before,
+    so stage 1's worst case bounds them all; each component is at most that magnitude."""
+    cfg = FxConfig()
+    hq, sh = coefficients(cfg)
+    lim = 2 ** (cfg.b_fft - 1) - 1
+    # FIR: per-branch worst component (input -2048 matched to the coefficient signs), plus rounding
+    f = (np.abs(hq).sum(axis=0) * 2 ** (cfg.b_in - 1) >> sh) + 1
+    assert f.max() <= lim
+    # Stage 1 pairs branch m with m + 128; both components at f give magnitude sqrt(2) * f
+    worst = np.sqrt(2) * (f[:128] + f[128:]) / 2 * (1 + 2.0 ** -(cfg.b_tw - 2))  # twiddle ROM rounding
+    assert worst.max() < lim

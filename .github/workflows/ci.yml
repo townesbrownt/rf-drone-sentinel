@@ -10,3 +10,15 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.13
       - run: uv run pytest -q
+  rtl:
+    # Bit-exact cocotb tests of the RTL channelizer in Icarus and Verilator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.13
+      - run: verilator --lint-only -Wall --top-module pfb_channelizer rtl/*.sv
+      - run: uv run pytest -q -rs tests/test_rtl.py
+        env:
+          REQUIRE_SIMS: "1"

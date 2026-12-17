@@ -14,3 +14,10 @@ CLAUDE.local.md
 *.egg-info/
 .ipynb_checkpoints/
 results/cache/
+build/
+.Xil/
+vivado*.jou
+vivado*.log
+clockInfo.txt
+vivado_featurestore.json
+*.result.xml

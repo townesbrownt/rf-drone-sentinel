@@ -4,6 +4,13 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (M4, RTL channelizer)
+- `rtl/`: SystemVerilog PFB channelizer (`pfb_channelizer.sv` top, `pfb_fir.sv`, `r2sdf_stage.sv`, `bitrev_reorder.sv`, `round_sat.sv`), AXI-Stream style, one sample per clock. Coefficient and twiddle ROMs in `rtl/mem/`, exported by `scripts/export_roms.py` from `sentinel.fixed`.
+- `tb/channelizer_tb.py` + `tests/test_rtl.py`: cocotb tests, bit-exact against `channelize_fx` for a busy scene with input gaps and for full-scale saturating input. Icarus locally; Icarus and Verilator in a new CI job (OSS CAD Suite).
+- `scripts/vivado_synth.tcl`, `scripts/collect_synth.py` -> `results/synth.json`: post-route utilization and estimated max clock for Artix-7 XC7A35T (106 MHz) and Kria K26 (254 MHz). README M4 section generated from it.
+- cocotb added to the dev dependency group.
+- From independent review: mid-block reset cocotb test; `tests/test_fixed.py` proves no 12-bit input can saturate the channelizer (the full-scale test had been wrongly described as saturating); Vivado clock constraint read before synthesis, Vivado version recorded in `results/synth.json`; CI lints the RTL with Verilator `-Wall`.
+
 ### Fixed (from independent M3 review)
 - Fixed-point FFT used round-half-up and a slightly-below-one W=1 twiddle: small signals lost 0.15 dB with up to 0.5 dB ripple and a DC bias, which flattered fixed-point Pd. Now convergent rounding and exact trivial twiddles: gain error +0.02 dB, Pd identical to float.
 - Near-far loss measured in the weak drone's cells only; Pd comparison over 6 seeds (120 bursts per SNR); sweep starts at 8 ADC bits.

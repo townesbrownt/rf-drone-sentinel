@@ -10,7 +10,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest", "matplotlib"]
+dev = [
+    "pytest",
+    "matplotlib",
+    "cocotb>=2.1.0",
+]
 
 [build-system]
 requires = ["hatchling"]

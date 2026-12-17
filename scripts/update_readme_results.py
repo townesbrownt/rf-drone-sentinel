@@ -15,6 +15,7 @@ def section():
     r, g, h, na = c["rules"], c["gbm"], c["gated"], d["noise_only"]
     pct = lambda v: f"{100 * v:.0f}%"  # noqa: E731
     pd = lambda m, snr: next(x["pd"] for x in d["pd_vs_snr"][m] if x["snr_db"] == snr)  # noqa: E731
+    synth = json.load(open("results/synth.json"))
     rows = "".join(f"| {m} | {pd(m, -3):.2f} | {pd(m, 0):.2f} | {pd(m, 3):.2f} |\n" for m in d["pd_vs_snr"])
     return f"""## Results so far (milestone M2, floating point, simulated data)
 All numbers come from `scripts/run_detection_metrics.py` and `scripts/run_classification.py` (fixed seeds), are stored in `results/`, and are copied here by `scripts/update_readme_results.py`. They describe synthetic scenes, not real captures.
@@ -60,6 +61,26 @@ def fixed_point():
 - Per-burst Pd, float vs fixed: {pd}.
 
 ![Bit-width study](docs/img/bitwidth.png)
+
+{rtl()}"""
+
+
+def rtl():
+    synth = json.load(open("results/synth.json"))
+    rows = "".join(
+        f"| {r['name']} | {r['luts']:.0f} ({100 * r['luts'] / r['luts_available']:.1f}%) "
+        f"| {r['registers']:.0f} | {r['dsps']:.0f} ({100 * r['dsps'] / r['dsps_available']:.0f}%) "
+        f"| {r['bram_tiles']:g} | {1000 / r['period_ns']:.0f} MHz | {r['fmax_mhz']:.0f} MHz |\n"
+        for r in synth)
+    return f"""## RTL channelizer (milestone M4)
+`rtl/pfb_channelizer.sv`: 256-branch polyphase FIR (history in block RAM) feeding a streaming radix-2 single-path delay-feedback FFT (8 stages) and a ping-pong bit-reversal buffer. AXI-Stream style: one complex 12-bit sample in per clock, one complex 18-bit channel sample out per clock with the channel index in `tuser` and `tlast` on channel 255. The cocotb tests in `tb/` compare every output word against `sentinel.fixed` (a busy ELRS + LoRaWAN scene with random input gaps, full-scale random input, and a reset in the middle of a block): bit-exact in Icarus; Verilator runs in CI.
+
+Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado {synth[0]['vivado']}), collected by `scripts/collect_synth.py`:
+
+| Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
+|---|---|---|---|---|---|---|
+{rows}
+One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
 
 """
 
