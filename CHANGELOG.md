@@ -4,8 +4,13 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed (from independent M3 review)
+- Fixed-point FFT used round-half-up and a slightly-below-one W=1 twiddle: small signals lost 0.15 dB with up to 0.5 dB ripple and a DC bias, which flattered fixed-point Pd. Now convergent rounding and exact trivial twiddles: gain error +0.02 dB, Pd identical to float.
+- Near-far loss measured in the weak drone's cells only; Pd comparison over 6 seeds (120 bursts per SNR); sweep starts at 8 ADC bits.
+- New tests: golden ROM/vector hashes, negative-tie rounding, bit reversal, gain and DC bias at realistic levels, saturation on both rails of I and Q.
+
 ### Added (M3, fixed point)
-- `sentinel.fixed`: bit-exact integer model of the PFB channelizer (ADC quantization, integer polyphase FIR, radix-2 DIF FFT with per-stage scaling, round-half-up, saturation). Chosen config: 12-bit ADC at 48 dB headroom, 18-bit everything else.
+- `sentinel.fixed`: bit-exact integer model of the PFB channelizer (ADC quantization, integer polyphase FIR, radix-2 DIF FFT with per-stage scaling, round-half-up, saturation). Chosen config: 12-bit ADC at 48 dB headroom, 18-bit everything else, convergent rounding.
 - `scripts/run_bitwidth_study.py` -> `results/bitwidth.json`, `docs/img/bitwidth.png`: SNR loss vs each word width, stopband rejection vs coefficient bits, ADC headroom with a +60 dB near-far pair, Pd float vs fixed.
 - `tests/test_fixed.py`: integer FFT vs NumPy, wide fixed point vs float (< -60 dB error), default config loss < 0.1 dB, saturation instead of wrap on overload.
 - README section generated from the bit-width results.

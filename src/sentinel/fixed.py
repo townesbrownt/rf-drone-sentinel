@@ -1,7 +1,8 @@
 """Bit-exact fixed-point model of the PFB channelizer: the specification the RTL must reproduce.
 
-Every operation after input quantization is integer (int64). Rounding is round-half-up via
-(x + 2^(s-1)) >> s and every stage output saturates to its word width, both cheap in hardware.
+Every operation after input quantization is integer (int64). Rounding is convergent (ties to even)
+and every stage output saturates to its word width. Twiddles W=1 and W=-j are applied exactly
+(a pass-through and a swap/negate in hardware, no multiplier).
 
 Datapath (word widths in FxConfig):
   ADC I/Q (b_in) -> polyphase FIR, 8 taps per branch with b_coef coefficients, exact accumulate,
@@ -32,7 +33,14 @@ class FxConfig:
 
 
 def rshift_round(x, s):
-    return (x + (1 << (s - 1))) >> s if s > 0 else x << -s
+    """Arithmetic right shift by s with convergent rounding (ties to even): unbiased, so repeated
+    halving in the 8 FFT stages adds no DC offset. Negative s is an exact left shift."""
+    if s <= 0:
+        return x << -s
+    q = x >> s
+    r = x - (q << s)
+    half = 1 << (s - 1)
+    return q + ((r > half) | ((r == half) & (q & 1) == 1))
 
 
 def saturate(x, bits):
@@ -50,7 +58,7 @@ def quantize_input(x, cfg):
 def coefficients(cfg, m=N_CH, taps=TAPS):
     h = prototype(m, taps)
     hq = np.round(h / np.abs(h).max() * (2 ** (cfg.b_coef - 1) - 1)).astype(np.int64)
-    # Shift so the worst-case branch gain cannot overflow b_fir: no saturation in the FIR by construction.
+    # Shift so the worst-case branch gain fits b_fir (saturation still guards the -2^(b-1) corner case).
     gain_bits = int(np.ceil(np.log2(np.abs(hq.reshape(taps, m)).sum(axis=0).max())))
     return hq.reshape(taps, m), cfg.b_in + gain_bits - cfg.b_fir
 
@@ -67,6 +75,9 @@ def fft_dif(re, im, cfg):
     m = re.shape[-1]
     wr, wi = twiddles(cfg, m)
     sh = cfg.b_tw - 1  # twiddle fraction bits
+    # Trivial twiddles exact: the ROM's largest code is 1 - 2^-sh, which shrank every W=1 butterfly.
+    wr[0], wi[0] = 1 << sh, 0
+    wr[m // 4], wi[m // 4] = 0, -(1 << sh)
     span = m // 2
     while span >= 1:
         re = re.reshape(*re.shape[:-1], -1, 2, span)
