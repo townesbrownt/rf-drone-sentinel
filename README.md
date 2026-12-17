@@ -61,7 +61,7 @@ Per-class confusion for the learned model (per detection):
 ## Fixed-point channelizer (milestone M3)
 `sentinel.fixed` is the bit-exact integer model the FPGA must match: 12-bit ADC, 18-bit coefficients, 18-bit FIR output, 18-bit radix-2 FFT with 1/2 scaling per stage, 18-bit twiddles, convergent rounding and saturation at every stage. ADC full scale sits 48 dB above the noise RMS. From `scripts/run_bitwidth_study.py`:
 
-- SNR loss vs the float model: 0.018 dB on a busy scene, 0.019 dB with a drone 60 dB above the noise next to a 0 dB one.
+- SNR loss vs the float model: 0.018 dB on a busy scene, 0.019 dB for a 0 dB drone transmitting next to one 60 dB above the noise (measured in the weak drone's cells).
 - Per-burst Pd, float vs fixed: 0.15 vs 0.15 at -3 dB / 1.00 vs 1.00 at +0 dB / 1.00 vs 1.00 at +3 dB.
 
 ![Bit-width study](docs/img/bitwidth.png)

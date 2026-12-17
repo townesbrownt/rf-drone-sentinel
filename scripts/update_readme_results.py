@@ -56,7 +56,7 @@ def fixed_point():
     return f"""## Fixed-point channelizer (milestone M3)
 `sentinel.fixed` is the bit-exact integer model the FPGA must match: {cfg['b_in']}-bit ADC, {cfg['b_coef']}-bit coefficients, {cfg['b_fir']}-bit FIR output, {cfg['b_fft']}-bit radix-2 FFT with 1/2 scaling per stage, {cfg['b_tw']}-bit twiddles, convergent rounding and saturation at every stage. ADC full scale sits {cfg['headroom_db']:.0f} dB above the noise RMS. From `scripts/run_bitwidth_study.py`:
 
-- SNR loss vs the float model: {c['loss_db_scene']:.3f} dB on a busy scene, {c['loss_db_near_far']:.3f} dB with a drone 60 dB above the noise next to a 0 dB one.
+- SNR loss vs the float model: {c['loss_db_scene']:.3f} dB on a busy scene, {c['loss_db_near_far']:.3f} dB for a 0 dB drone transmitting next to one 60 dB above the noise (measured in the weak drone's cells).
 - Per-burst Pd, float vs fixed: {pd}.
 
 ![Bit-width study](docs/img/bitwidth.png)
