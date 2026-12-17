@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (M3, fixed point)
+- `sentinel.fixed`: bit-exact integer model of the PFB channelizer (ADC quantization, integer polyphase FIR, radix-2 DIF FFT with per-stage scaling, round-half-up, saturation). Chosen config: 12-bit ADC at 48 dB headroom, 18-bit everything else.
+- `scripts/run_bitwidth_study.py` -> `results/bitwidth.json`, `docs/img/bitwidth.png`: SNR loss vs each word width, stopband rejection vs coefficient bits, ADC headroom with a +60 dB near-far pair, Pd float vs fixed.
+- `tests/test_fixed.py`: integer FFT vs NumPy, wide fixed point vs float (< -60 dB error), default config loss < 0.1 dB, saturation instead of wrap on overload.
+- README section generated from the bit-width results.
+
 ### Added
 - Packet-clock gate on the learned classifier (`classify.gated`, new feature `clock_count`): false drone alerts in 23 s of drone-free traffic drop from 4 to 1; all 14 test drone scenes still alert (median 89 ms). Thresholds chosen by grouped cross-validation on training scenes only.
 - Scene cache in `results/cache/` (gitignored): reruns of `run_classification.py` skip the DSP.
