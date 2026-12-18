@@ -59,3 +59,8 @@ def test_gpu_path_finds_the_same_bursts():
     b = detect(channelize(cp.asarray(iq)), 32e6, 915e6)
     assert np.allclose(channelize(cp.asarray(iq)).get(), channelize(iq), atol=1e-5)
     assert [(d.start_s, d.stop_s, d.freq_hz, d.bw_hz) for d in a] == [(d.start_s, d.stop_s, d.freq_hz, d.bw_hz) for d in b]
+
+
+@pytest.mark.parametrize("n", [0, 1000, 256 * 10])
+def test_capture_too_short_for_one_frame_gives_no_detections(n):
+    assert detect(channelize(np.zeros(n, np.complex64)), 32e6, 915e6) == []

@@ -4,6 +4,11 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed (from independent M5 review)
+- `scripts/health.py` now fails safe: a process exiting mid-pause no longer crashes the guard, a GPU sensor dropout keeps a pause (and stops the job if it lasts), limits and a 10-minute maximum apply during pauses, every drive the job uses is checked, and an interrupted guard stops the job. Tests in `tests/test_health.py`.
+- Demo: waterfall shifted half a channel (62.5 kHz) to line up with its boxes; status announced only when it changes; opens on signals instead of a black screen when motion is reduced; load errors shown; note on per-class label accuracy.
+- `detect` returns no detections, instead of raising, for captures shorter than one averaged frame.
+
 ### Added (M5, demo)
 - `docs/index.html`: animated waterfall demo with detected bursts boxed and labelled as they end, link-alert status and an optional ground-truth overlay. Data from `scripts/export_demo.py` (real pipeline, unseen scene) in `docs/demo/`.
 
@@ -12,7 +17,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - `scripts/health.py`: wraps heavy runs, watching CPU, RAM, disk and GPU; pauses at 80 C GPU, stops before RAM/disk/GPU memory run out, refuses an unhealthy drive. Standing rule in CLAUDE.md.
 
 ### Changed (speed pass)
-- Detection chain 6.0x faster (2.4x real time on a 16-thread CPU), fixed-point model 5.8x, simulator 3.1x; cold rerun of all results 12 min -> 1.6 min. Results unchanged (metrics byte-identical, golden hashes unchanged). Details and rejected alternatives in the design log.
+- Detection chain 6.0x faster (2.4x real time on a 16-thread CPU), fixed-point model 5.8x, simulator 3.1x; cold rerun of all results 12 min -> 1.6 min. Detection and classification metrics byte-identical, golden hashes unchanged; bit-width loss figures moved by less than 0.0002 dB (single-precision FFT in the float reference). Timings vary a few percent per run; the README table is the latest. Details and rejected alternatives in the design log.
 - `scripts/bench_speed.py` -> `results/speed.json` (and `speed_baseline.json` from commit 14edc5b); README Speed section and reproduce-everything commands.
 - Results scripts run scenes in parallel processes (`sentinel.bench.pmap`).
 

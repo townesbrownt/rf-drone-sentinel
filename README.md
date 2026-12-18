@@ -93,7 +93,7 @@ Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark sc
 
 On the GPU (optional: `uv sync --extra gpu`, then pass a CuPy array to `channelize`) the chain runs 13x faster than real time and finds the same bursts as the CPU path. Most of what is left is copying the capture to the GPU and per-burst bookkeeping on the CPU.
 
-The detection chain (channelizer + detection + features) now processes 2.5 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
+The detection chain (channelizer + detection + features) now processes 2.5 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
 
 <!-- results:end -->
 

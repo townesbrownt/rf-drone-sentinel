@@ -103,6 +103,8 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, mer
     """
     xp, nd = _backend(y)  # y on the GPU: the per-cell work runs there, only blob extraction on the CPU
     m = y.shape[1]
+    if len(y) < avg:
+        return []
     p = xp.abs(y[: len(y) // avg * avg]) ** 2
     p = p.reshape(-1, avg, m).mean(axis=1)
     if xp is np:

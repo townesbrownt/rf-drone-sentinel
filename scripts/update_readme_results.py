@@ -95,7 +95,7 @@ Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark sc
 
 | Stage | Before | After | Speed-up |
 |---|---|---|---|
-{rows}{gpu(a, b)}The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
+{rows}{gpu(a, b)}The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
 
 """
 
