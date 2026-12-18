@@ -62,7 +62,7 @@ def fixed_point():
 
 ![Bit-width study](docs/img/bitwidth.png)
 
-{rtl()}"""
+{rtl()}{speed()}"""
 
 
 def rtl():
@@ -81,6 +81,22 @@ Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado {synt
 |---|---|---|---|---|---|---|
 {rows}
 One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
+
+"""
+
+
+def speed():
+    a, b = json.load(open("results/speed_baseline.json")), json.load(open("results/speed.json"))
+    names = dict(render="Simulate scene", channelize="Float channelizer", detect="CFAR detection + burst extraction",
+                 features="Hop-pattern features", channelize_fx="Fixed-point (bit-exact) channelizer")
+    rows = "".join(f"| {n} | {a[k] * 1e3:.0f} ms | {b[k] * 1e3:.0f} ms | {a[k] / b[k]:.1f}x |\n" for k, n in names.items())
+    return f"""## Speed
+Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark scenes on a 16-thread desktop CPU, from `scripts/bench_speed.py` (`results/speed.json`; the "before" column is the same script run on commit 14edc5b, `results/speed_baseline.json`):
+
+| Stage | Before | After | Speed-up |
+|---|---|---|---|
+{rows}
+The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
 
 """
 

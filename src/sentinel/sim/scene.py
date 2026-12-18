@@ -9,6 +9,8 @@ from dataclasses import replace
 
 import numpy as np
 
+from .waveforms import tone
+
 WIDEBAND = dict(fs=32e6, fc=915e6)  # covers 899-931 MHz, the whole 902-928 MHz band
 RTLSDR_SLICE = dict(fs=2.4e6, fc=915e6)  # what an RTL-SDR v4 sees at once
 
@@ -31,8 +33,7 @@ def render(emitters, duration_s, fs=32e6, fc=915e6, seed=0, noise=True):
                 continue
             x = wave(fs, rng)[: n - i0]
             amp = np.sqrt(10 ** (burst.snr_db / 10) * burst.bw_hz / fs)
-            mix = np.exp(1j * (2 * np.pi * offset / fs * np.arange(len(x)) + rng.uniform(0, 2 * np.pi)))
-            mix = mix.astype(np.complex64)
+            mix = tone(offset, fs, len(x), rng.uniform(0, 2 * np.pi))
             mix *= x
             mix *= np.float32(amp)
             iq[i0 : i0 + len(x)] += mix

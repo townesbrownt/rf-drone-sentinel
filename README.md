@@ -9,7 +9,7 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 - Signals are synthetic first (simulation phase), real RTL-SDR captures later.
 - Honest limit: fiber-optic-guided drones emit no RF, so RF detection is one sensor layer, not a complete counter-drone answer.
 
-## Planned pipeline
+## Pipeline
 1. Band scene simulator (NumPy): LoRa / FSK hoppers, confusers, noise, ground-truth labels
 2. Polyphase filter-bank channelizer (float, then fixed point)
 3. CFAR energy detection and burst extraction
@@ -78,10 +78,31 @@ Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado 2026.
 
 One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
 
+## Speed
+Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark scenes on a 16-thread desktop CPU, from `scripts/bench_speed.py` (`results/speed.json`; the "before" column is the same script run on commit 14edc5b, `results/speed_baseline.json`):
+
+| Stage | Before | After | Speed-up |
+|---|---|---|---|
+| Simulate scene | 4606 ms | 1499 ms | 3.1x |
+| Float channelizer | 444 ms | 54 ms | 8.3x |
+| CFAR detection + burst extraction | 786 ms | 146 ms | 5.4x |
+| Hop-pattern features | 6 ms | 6 ms | 1.0x |
+| Fixed-point (bit-exact) channelizer | 5618 ms | 972 ms | 5.8x |
+
+The detection chain (channelizer + detection + features) now processes 2.4 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
+
 <!-- results:end -->
 
 ## Quick start
 ```
 uv sync
 uv run pytest
+```
+Regenerate every result (about 1.5 minutes; scenes run in parallel processes and are cached in `results/cache/`):
+```
+uv run python scripts/run_detection_metrics.py
+uv run python scripts/run_classification.py
+uv run python scripts/run_bitwidth_study.py
+uv run python scripts/bench_speed.py --json results/speed.json
+uv run python scripts/update_readme_results.py
 ```

@@ -1,5 +1,8 @@
 """Fixed benchmark scenes: 0-2 ELRS links among typical confuser traffic. Same seed, same scene."""
 
+import os
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 
 from .sim import ELRS_MODES, AmiMeter, ElrsLink, LoRaWanNode, RfidReader, ZWaveNode
@@ -22,3 +25,20 @@ def scene_emitters(seed, n_drones=None):
     ems += [AmiMeter(f"ami{i}", snr(), mean_interval_s=0.1, cfo_hz=cfo()) for i in range(3)]
     ems += [ZWaveNode("zwave0", snr(), mean_interval_s=0.3, cfo_hz=cfo())]
     return ems
+
+
+def pmap(fn, items, workers=min(8, os.cpu_count())):
+    """Map fn over items in worker processes, results in order. Scenes are independent, and rendering
+    is single-threaded Python/NumPy, so processes give the near-linear speedup threads cannot.
+    About 0.6 GB per worker for a 0.5 s wideband scene. fn must be a module-level function."""
+    with ProcessPoolExecutor(workers, initializer=_share_cores, initargs=(workers,)) as ex:
+        return list(ex.map(fn, items))
+
+
+def _share_cores(workers):
+    """Each worker gets its share of the cores for the chunked DSP, instead of every worker using all of them."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from . import dsp
+
+    dsp._pool = ThreadPoolExecutor(max(1, os.cpu_count() // workers))

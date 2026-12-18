@@ -17,7 +17,7 @@ import numpy as np
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import confusion_matrix
 
-from sentinel.bench import FREE_SEEDS, SCENE_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
+from sentinel.bench import FREE_SEEDS, pmap, SCENE_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
 from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, gated, rules, truth
 from sentinel.dsp import channelize, detect
 from sentinel.metrics import overlaps
@@ -37,6 +37,10 @@ def run_scene(seed, n_drones=None):
     out = _run_scene(seed, n_drones)
     path.write_bytes(pickle.dumps(out))
     return out
+
+
+def run_scene_job(job):
+    return run_scene(*job)
 
 
 def _run_scene(seed, n_drones=None):
@@ -83,8 +87,10 @@ def score(scenes, preds):
 
 
 def main():
-    train = [run_scene(s) for s in TRAIN_SEEDS]
-    test = [run_scene(s) for s in TEST_SEEDS]
+    # (seed, n_drones): drone count cycles with the seed, except the drone-free set
+    scenes = pmap(run_scene_job, [(s, None) for s in [*TRAIN_SEEDS, *TEST_SEEDS]] + [(s, 0) for s in FREE_SEEDS])
+    n_tr, n_te = len(TRAIN_SEEDS), len(TEST_SEEDS)
+    train, test, free = scenes[:n_tr], scenes[n_tr : n_tr + n_te], scenes[n_tr + n_te :]
     xt = np.concatenate([s["x"] for s in train])
     yt = np.concatenate([s["y"] for s in train])
     gbm = HistGradientBoostingClassifier(max_iter=200, random_state=0).fit(xt, yt)
@@ -92,7 +98,6 @@ def main():
     res_rules = score(test, [rules(sc["x"]) for sc in test])
     res_gbm = score(test, gbm_preds)
     res_gated = score(test, [gated(q, sc["x"]) if len(q) else q for q, sc in zip(gbm_preds, test)])
-    free = [run_scene(s, n_drones=0) for s in FREE_SEEDS]
     gbm_fn = lambda x: gbm.predict(x) if len(x) else np.array([], str)  # noqa: E731
     for res, fn in ((res_rules, rules), (res_gbm, gbm_fn), (res_gated, lambda x: gated(gbm_fn(x), x) if len(x) else gbm_fn(x))):
         res["false_alert_episodes"] += sum(false_alert_episodes(sc, fn(sc["x"])) for sc in free)

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .dsp import N_CH, TAPS, prototype
+from .dsp import N_CH, TAPS, parallel_rows, prototype
 
 
 @dataclass(frozen=True)
@@ -37,10 +37,9 @@ def rshift_round(x, s):
     halving in the 8 FFT stages adds no DC offset. Negative s is an exact left shift."""
     if s <= 0:
         return x << -s
-    q = x >> s
-    r = x - (q << s)
-    half = 1 << (s - 1)
-    return q + ((r > half) | ((r == half) & (q & 1) == 1))
+    # Adding half - 1, plus 1 more when the truncated result is odd, carries into bit s exactly when the
+    # remainder is above half, or equal to half with an odd quotient: ties to even in one add and shift.
+    return (x + ((1 << (s - 1)) - 1) + ((x >> s) & 1)) >> s
 
 
 def saturate(x, bits):
@@ -78,7 +77,7 @@ def fft_dif(re, im, cfg):
     # Trivial twiddles exact: the ROM's largest code is 1 - 2^-sh, which shrank every W=1 butterfly.
     wr[0], wi[0] = 1 << sh, 0
     wr[m // 4], wi[m // 4] = 0, -(1 << sh)
-    span = m // 2
+    span, b = m // 2, cfg.b_fft
     while span >= 1:
         re = re.reshape(*re.shape[:-1], -1, 2, span)
         im = im.reshape(*im.shape[:-1], -1, 2, span)
@@ -87,10 +86,10 @@ def fft_dif(re, im, cfg):
         dr, di = ar - br, ai - bi
         pr = dr * wr[k] - di * wi[k]  # exact products, b_fft + b_tw + 1 bits
         pi = dr * wi[k] + di * wr[k]
-        re = np.stack([saturate(rshift_round(ar + br, 1), cfg.b_fft),
-                       saturate(rshift_round(pr, sh + 1), cfg.b_fft)], axis=-2).reshape(*re.shape[:-3], m)
-        im = np.stack([saturate(rshift_round(ai + bi, 1), cfg.b_fft),
-                       saturate(rshift_round(pi, sh + 1), cfg.b_fft)], axis=-2).reshape(*im.shape[:-3], m)
+        nr, ni = np.empty_like(re), np.empty_like(im)
+        nr[..., 0, :], nr[..., 1, :] = saturate(rshift_round(ar + br, 1), b), saturate(rshift_round(pr, sh + 1), b)
+        ni[..., 0, :], ni[..., 1, :] = saturate(rshift_round(ai + bi, 1), b), saturate(rshift_round(pi, sh + 1), b)
+        re, im = nr.reshape(*re.shape[:-3], m), ni.reshape(*im.shape[:-3], m)
         span //= 2
     rev = bitrev(m)
     return re[..., rev], im[..., rev]
@@ -105,15 +104,21 @@ def channelize_fx(i, q, cfg, m=N_CH, taps=TAPS):
     """Integer PFB. Returns (Yi, Yq) int64, shape (frames, m), natural FFT order (column 0 is DC)."""
     assert cfg.b_fir <= cfg.b_fft, "FFT word must hold the FIR output"
     hq, fir_shift = coefficients(cfg, m, taps)
-    out = []
-    for x in (i, q):
-        blocks = x[: len(x) // m * m].reshape(-1, m)
-        n_out = len(blocks) - taps + 1
-        acc = np.zeros((n_out, m), np.int64)
-        for p in range(taps):
-            acc += blocks[p : p + n_out] * hq[p]
-        out.append(saturate(rshift_round(acc, fir_shift), cfg.b_fir) << (cfg.b_fft - cfg.b_fir))
-    return fft_dif(out[0], out[1], cfg)
+    bi, bq = (np.asarray(x, np.int64)[: len(x) // m * m].reshape(-1, m) for x in (i, q))
+    n_out = max(len(bi) - taps + 1, 0)
+    yi, yq = np.empty((n_out, m), np.int64), np.empty((n_out, m), np.int64)
+
+    def fir(blocks, a, b):  # exact accumulate, then round + saturate to b_fir, sign-extend into b_fft
+        acc = blocks[a:b] * hq[0]
+        for p in range(1, taps):
+            acc += blocks[a + p : b + p] * hq[p]
+        return saturate(rshift_round(acc, fir_shift), cfg.b_fir) << (cfg.b_fft - cfg.b_fir)
+
+    def chunk(a, b):  # frames are independent: run cache-sized chunks on all cores
+        yi[a:b], yq[a:b] = fft_dif(fir(bi, a, b), fir(bq, a, b), cfg)
+
+    parallel_rows(n_out, chunk, rows=512)  # bigger chunks than the float path: fewer Python-level stage loops
+    return yi, yq
 
 
 def to_float(yi, yq, cfg, m=N_CH, taps=TAPS):

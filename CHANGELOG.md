@@ -4,6 +4,11 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed (speed pass)
+- Detection chain 6.0x faster (2.4x real time on a 16-thread CPU), fixed-point model 5.8x, simulator 3.1x; cold rerun of all results 12 min -> 1.6 min. Results unchanged (metrics byte-identical, golden hashes unchanged). Details and rejected alternatives in the design log.
+- `scripts/bench_speed.py` -> `results/speed.json` (and `speed_baseline.json` from commit 14edc5b); README Speed section and reproduce-everything commands.
+- Results scripts run scenes in parallel processes (`sentinel.bench.pmap`).
+
 ### Added (M4, RTL channelizer)
 - `rtl/`: SystemVerilog PFB channelizer (`pfb_channelizer.sv` top, `pfb_fir.sv`, `r2sdf_stage.sv`, `bitrev_reorder.sv`, `round_sat.sv`), AXI-Stream style, one sample per clock. Coefficient and twiddle ROMs in `rtl/mem/`, exported by `scripts/export_roms.py` from `sentinel.fixed`.
 - `tb/channelizer_tb.py` + `tests/test_rtl.py`: cocotb tests, bit-exact against `channelize_fx` for a busy scene with input gaps and for full-scale saturating input. Icarus locally; Icarus and Verilator in a new CI job (OSS CAD Suite).

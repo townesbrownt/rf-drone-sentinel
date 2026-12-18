@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from sentinel.bench import pmap
 from sentinel.dsp import channelize, detect
 from sentinel.metrics import match
 from sentinel.sim import WIDEBAND, ElrsLink, render
@@ -21,20 +22,30 @@ SNRS = list(range(-9, 13, 3))
 MODES = ["lora25", "lora200", "lora250", "fsk1000"]
 
 
-def pd_curve(mode, seeds=(0, 1), dur=0.25):
-    out = []
-    for snr in SNRS:
-        hits = total = 0
-        for seed in seeds:
-            iq, labels = render([ElrsLink(mode=mode, snr_db=snr, rx_snr_db=snr, seed=seed)], dur, seed=100 + seed)
-            hit, _ = match(detect(channelize(iq), FS, FC), labels)
-            hits, total = hits + hit.sum(), total + len(labels)
-        out.append(dict(snr_db=snr, pd=hits / total, bursts=total))
-    return out
+SEEDS, DUR = (0, 1), 0.25
 
 
-def false_alarms(n_scenes=160, dur=0.25):
-    count = sum(len(detect(channelize(render([], dur, seed=1000 + s)[0]), FS, FC)) for s in range(n_scenes))
+def pd_scene(job):
+    """(hits, labelled bursts) for one ELRS-only scene."""
+    mode, snr, seed = job
+    iq, labels = render([ElrsLink(mode=mode, snr_db=snr, rx_snr_db=snr, seed=seed)], DUR, seed=100 + seed)
+    hit, _ = match(detect(channelize(iq), FS, FC), labels)
+    return int(hit.sum()), len(labels)
+
+
+def noise_scene(seed):
+    return len(detect(channelize(render([], DUR, seed=seed)[0]), FS, FC))
+
+
+def pd_curves():
+    jobs = [(m, snr, seed) for m in MODES for snr in SNRS for seed in SEEDS]
+    res = dict(zip(jobs, pmap(pd_scene, jobs)))
+    return {m: [dict(snr_db=snr, pd=sum(res[m, snr, s][0] for s in SEEDS) / (tot := sum(res[m, snr, s][1] for s in SEEDS)),
+                     bursts=tot) for snr in SNRS] for m in MODES}
+
+
+def false_alarms(n_scenes=160, dur=DUR):
+    count = sum(pmap(noise_scene, [1000 + s for s in range(n_scenes)]))
     hours = n_scenes * dur / 3600
     # 95% upper bound for a Poisson count (exact for 0 events: 3.0); reported because counts are small
     from scipy.stats import chi2
@@ -44,7 +55,7 @@ def false_alarms(n_scenes=160, dur=0.25):
 
 def main():
     res = dict(config=dict(fs=FS, channels=256, avg_frames=8, pfa_per_cell_nominal=1e-6),
-               pd_vs_snr={m: pd_curve(m) for m in MODES}, noise_only=false_alarms())
+               pd_vs_snr=pd_curves(), noise_only=false_alarms())
     with open("results/detection_metrics.json", "w") as f:
         json.dump(res, f, indent=1)
     fig, ax = plt.subplots(figsize=(7, 4))

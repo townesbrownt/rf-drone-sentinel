@@ -3,12 +3,22 @@
 This is the reference the fixed-point model (M3) and the RTL (M4) must match.
 """
 
+import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
+import scipy.fft
 from scipy import ndimage, signal, stats
 
 N_CH, TAPS = 256, 8  # 32 MS/s / 256 = 125 kHz channels: resolves LoRaWAN 125 kHz vs ELRS 500 kHz
+ROWS = 256  # frames per work chunk: one chunk's working set (~0.5 MB) stays in cache
+_pool = ThreadPoolExecutor(os.cpu_count())  # NumPy, scipy.fft and ndimage release the GIL in these loops
+
+
+def parallel_rows(n, fn, rows=ROWS):
+    """Run fn(a, b) over row chunks [a, b) of n rows on the thread pool."""
+    list(_pool.map(lambda a: fn(a, min(a + rows, n)), range(0, n, rows)))
 
 
 def prototype(m=N_CH, taps=TAPS):
@@ -24,13 +34,20 @@ def channelize(x, m=N_CH, taps=TAPS, h=None):
     (fftshifted, so column m/2 is DC). Output rate per channel is fs/m.
     """
     h = prototype(m, taps) if h is None else h
-    blocks = x[: len(x) // m * m].reshape(-1, m)
+    blocks = np.asarray(x, np.complex64)[: len(x) // m * m].reshape(-1, m)
     n_out = len(blocks) - taps + 1
     hb = h.reshape(taps, m).astype(np.float32)
-    folded = np.zeros((n_out, m), np.complex64)
-    for p in range(taps):  # sum of tap-weighted blocks; memory stays O(len(x))
-        folded += blocks[p : p + n_out] * hb[p]
-    return np.fft.fftshift(np.fft.fft(folded, axis=1), axes=1).astype(np.complex64)
+    y = np.empty((max(n_out, 0), m), np.complex64)
+
+    def chunk(a, b):  # fold (sum of tap-weighted blocks), FFT and fftshift one cache-sized chunk
+        acc = blocks[a:b] * hb[0]
+        for p in range(1, taps):
+            acc += blocks[a + p : b + p] * hb[p]
+        f = scipy.fft.fft(acc, axis=1, overwrite_x=True)
+        y[a:b, : m // 2], y[a:b, m // 2 :] = f[:, m // 2 :], f[:, : m // 2]
+
+    parallel_rows(n_out, chunk)
+    return y
 
 
 def channel_freqs(fc, fs, m=N_CH):
@@ -57,7 +74,12 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, mer
     m = y.shape[1]
     p = np.abs(y[: len(y) // avg * avg]) ** 2
     p = p.reshape(-1, avg, m).mean(axis=1)
-    floor = ndimage.median_filter(p, size=(1, nbhd), mode="wrap")
+    floor = np.empty_like(p)
+
+    def med(a, b):
+        floor[a:b] = ndimage.median_filter(p[a:b], size=(1, nbhd), mode="wrap")
+
+    parallel_rows(len(p), med)
     g = stats.gamma(avg, scale=1.0 / avg)
     ratio = p / floor
     seed = ratio > g.isf(pfa) / g.median()
