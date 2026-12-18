@@ -10,6 +10,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - `detect` returns no detections, instead of raising, for captures shorter than one averaged frame.
 
 ### Added (M5, demo)
+- `docs/img/demo.gif` at the top of the README, recorded from the demo page by `scripts/make_demo_gif.py`.
 - `docs/index.html`: animated waterfall demo with detected bursts boxed and labelled as they end, link-alert status and an optional ground-truth overlay. Data from `scripts/export_demo.py` (real pipeline, unseen scene) in `docs/demo/`.
 
 ### Added (GPU path, PC health)
