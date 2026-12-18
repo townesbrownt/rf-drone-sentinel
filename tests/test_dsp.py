@@ -48,3 +48,14 @@ def test_bandwidth_separates_lorawan_from_elrs():
     assert dets and np.median([d.bw_hz for d in dets]) <= 250e3  # overlapping uplinks can merge
     iq, _ = render([ElrsLink(snr_db=10)], 0.05, seed=7)
     assert np.median([d.bw_hz for d in detect(channelize(iq), FS, FC)]) >= 375e3
+
+
+def test_gpu_path_finds_the_same_bursts():
+    cp = pytest.importorskip("cupy")  # optional `gpu` extra; CI runs the CPU path only
+    if not cp.cuda.is_available():
+        pytest.skip("no CUDA GPU")
+    iq, _ = render([ElrsLink(snr_db=10)], 0.05, seed=3)
+    a = detect(channelize(iq), 32e6, 915e6)
+    b = detect(channelize(cp.asarray(iq)), 32e6, 915e6)
+    assert np.allclose(channelize(cp.asarray(iq)).get(), channelize(iq), atol=1e-5)
+    assert [(d.start_s, d.stop_s, d.freq_hz, d.bw_hz) for d in a] == [(d.start_s, d.stop_s, d.freq_hz, d.bw_hz) for d in b]

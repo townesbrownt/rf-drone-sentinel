@@ -83,13 +83,17 @@ Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark sc
 
 | Stage | Before | After | Speed-up |
 |---|---|---|---|
-| Simulate scene | 4606 ms | 1499 ms | 3.1x |
-| Float channelizer | 444 ms | 54 ms | 8.3x |
-| CFAR detection + burst extraction | 786 ms | 146 ms | 5.4x |
-| Hop-pattern features | 6 ms | 6 ms | 1.0x |
-| Fixed-point (bit-exact) channelizer | 5618 ms | 972 ms | 5.8x |
+| Simulate scene | 4606 ms | 1392 ms | 3.3x |
+| Float channelizer | 444 ms | 55 ms | 8.1x |
+| CFAR detection + burst extraction | 786 ms | 136 ms | 5.8x |
+| Hop-pattern features | 6 ms | 9 ms | 0.7x |
+| Fixed-point (bit-exact) channelizer | 5618 ms | 992 ms | 5.7x |
+| **Detection chain on CPU** | 1236 ms | 200 ms | 6.2x |
+| **Detection chain on GPU** (RTX 4070 SUPER, copy to GPU included) | 1236 ms | 40 ms | 31x |
 
-The detection chain (channelizer + detection + features) now processes 2.4 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
+On the GPU (optional: `uv sync --extra gpu`, then pass a CuPy array to `channelize`) the chain runs 13x faster than real time and finds the same bursts as the CPU path. Most of what is left is copying the capture to the GPU and per-burst bookkeeping on the CPU.
+
+The detection chain (channelizer + detection + features) now processes 2.5 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
 
 <!-- results:end -->
 
@@ -98,7 +102,7 @@ The detection chain (channelizer + detection + features) now processes 2.4 s of 
 uv sync
 uv run pytest
 ```
-Regenerate every result (about 1.5 minutes; scenes run in parallel processes and are cached in `results/cache/`):
+Regenerate every result (about 1.5 minutes; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
 ```
 uv run python scripts/run_detection_metrics.py
 uv run python scripts/run_classification.py

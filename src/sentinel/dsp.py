@@ -3,6 +3,7 @@
 This is the reference the fixed-point model (M3) and the RTL (M4) must match.
 """
 
+import functools
 import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -21,6 +22,29 @@ def parallel_rows(n, fn, rows=ROWS):
     list(_pool.map(lambda a: fn(a, min(a + rows, n)), range(0, n, rows)))
 
 
+def _backend(a):
+    """(array module, ndimage module) for a NumPy array or, with the optional `gpu` extra, a CuPy array."""
+    if type(a).__module__.startswith("cupy"):
+        import cupy
+        import cupyx.scipy.ndimage
+
+        return cupy, cupyx.scipy.ndimage
+    return np, ndimage
+
+
+@functools.cache
+def _gpu_fold():
+    """One GPU thread per output sample sums its 8 tap-weighted inputs, in the same order as the CPU
+    loop, instead of 8 full-array passes."""
+    import cupy
+
+    return cupy.ElementwiseKernel(
+        "raw complex64 x, raw float32 h, int32 m, int32 taps", "complex64 y",
+        "complex<float> s = 0; int k = i % m;"
+        "for (int p = 0; p < taps; p++) s += x[i + p * m] * h[p * m + k];"
+        "y = s;", "pfb_fold")
+
+
 def prototype(m=N_CH, taps=TAPS):
     """Lowpass prototype, cutoff at half a channel, scaled so white noise keeps unit power per channel."""
     h = signal.firwin(m * taps, 1.0 / m, window=("kaiser", 7.0))
@@ -34,6 +58,12 @@ def channelize(x, m=N_CH, taps=TAPS, h=None):
     (fftshifted, so column m/2 is DC). Output rate per channel is fs/m.
     """
     h = prototype(m, taps) if h is None else h
+    xp, _ = _backend(x)
+    if xp is not np:  # GPU: the whole capture at once, cuFFT in single precision
+        x = x.astype(xp.complex64, copy=False)
+        n_out = len(x) // m - taps + 1
+        acc = _gpu_fold()(x, xp.asarray(h, xp.float32), m, taps, size=max(n_out, 0) * m).reshape(-1, m)
+        return xp.fft.fftshift(xp.fft.fft(acc, axis=1), axes=1)
     blocks = np.asarray(x, np.complex64)[: len(x) // m * m].reshape(-1, m)
     n_out = len(blocks) - taps + 1
     hb = h.reshape(taps, m).astype(np.float32)
@@ -71,27 +101,34 @@ def detect(y, fs, fc, avg=8, pfa=1e-6, pfa_grow=1e-4, nbhd=33, min_frames=2, mer
     of `nbhd` neighbouring channels in the same frame, so it tracks band ripple and survives a few
     occupied channels. The threshold factor gives `pfa` per cell for Gamma(avg)-distributed noise.
     """
+    xp, nd = _backend(y)  # y on the GPU: the per-cell work runs there, only blob extraction on the CPU
     m = y.shape[1]
-    p = np.abs(y[: len(y) // avg * avg]) ** 2
+    p = xp.abs(y[: len(y) // avg * avg]) ** 2
     p = p.reshape(-1, avg, m).mean(axis=1)
-    floor = np.empty_like(p)
+    if xp is np:
+        floor = np.empty_like(p)
 
-    def med(a, b):
-        floor[a:b] = ndimage.median_filter(p[a:b], size=(1, nbhd), mode="wrap")
+        def med(a, b):
+            floor[a:b] = ndimage.median_filter(p[a:b], size=(1, nbhd), mode="wrap")
 
-    parallel_rows(len(p), med)
+        parallel_rows(len(p), med)
+    else:
+        floor = nd.median_filter(p, size=(1, nbhd), mode="wrap")
     g = stats.gamma(avg, scale=1.0 / avg)
     ratio = p / floor
     seed = ratio > g.isf(pfa) / g.median()
     # Hysteresis: grow each seed through cells above a much lower threshold, so a weak burst that
     # flickers around the high threshold is extracted whole instead of as dozens of fragments.
-    hit = ndimage.binary_closing(ratio > g.isf(pfa_grow) / g.median(), structure=np.ones((3, 3)))
-    lab, _ = ndimage.label(hit, structure=np.ones((3, 3)))
-    keep = np.zeros(lab.max() + 1, bool)
-    keep[np.unique(lab[seed & hit])] = True
+    k3 = xp.ones((3, 3), bool)
+    hit = nd.binary_closing(ratio > g.isf(pfa_grow) / g.median(), structure=k3)
+    lab, n = nd.label(hit, structure=k3)
+    keep = xp.zeros(int(n) + 1, bool)
+    keep[xp.unique(lab[seed & hit])] = True
     keep[0] = False
     hit = keep[lab]
-    lab, _ = ndimage.label(hit, structure=np.ones((3, 3)))
+    lab, _ = nd.label(hit, structure=k3)
+    if xp is not np:
+        p, floor, hit, lab = (a.get() for a in (p, floor, hit, lab))
     # A slow chirp's wrap from top to bottom of its band splits it into one blob per symbol:
     # merge blobs whose channel ranges overlap and whose time gap is <= merge_gap frames.
     boxes = sorted([s[0].start, s[0].stop, s[1].start, s[1].stop] for s in ndimage.find_objects(lab))

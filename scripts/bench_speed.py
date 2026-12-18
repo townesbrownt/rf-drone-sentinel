@@ -1,7 +1,9 @@
 """Time each pipeline stage on fixed benchmark scenes and report the real-time factor.
 
 Real-time factor = seconds of 32 MS/s spectrum per second of compute (1.0 = keeps up live).
-Usage: uv run python scripts/bench_speed.py [--json results/speed.json]
+Usage: uv run python scripts/health.py -- uv run python scripts/bench_speed.py [--gpu] [--json results/speed.json]
+--gpu also times the detection chain on an NVIDIA GPU (needs `uv sync --extra gpu`), counting the copy
+of the capture to the GPU, as a live receiver would pay it.
 """
 
 import json
@@ -33,9 +35,26 @@ def main():
         t5 = time.perf_counter()
         for k, a, b in zip(t, (t0, t1, t2, t3, t4), (t1, t2, t3, t4, t5)):
             t[k] += b - a
+        if "--gpu" in sys.argv:
+            import cupy
+
+            detect(channelize(cupy.asarray(iq)), WIDEBAND["fs"], WIDEBAND["fc"])  # warm-up: kernel compile, FFT plan
+            sync = cupy.cuda.Device().synchronize
+            sync()
+            t5 = time.perf_counter()
+            yg = channelize(cupy.asarray(iq))
+            sync()
+            t6 = time.perf_counter()
+            gdets = detect(yg, WIDEBAND["fs"], WIDEBAND["fc"])
+            t7 = time.perf_counter()
+            assert len(gdets) == len(dets), "GPU and CPU must find the same bursts"
+            t["gpu_channelize"] = t.get("gpu_channelize", 0.0) + t6 - t5
+            t["gpu_detect"] = t.get("gpu_detect", 0.0) + t7 - t6
     spectrum_s = SCENE_S * len(SEEDS)
     res = {k: round(v / len(SEEDS), 4) for k, v in t.items()}  # seconds per 0.5 s scene
     res["detect_chain_rtf"] = round(spectrum_s / (t["channelize"] + t["detect"] + t["features"]), 3)
+    if "gpu_detect" in t:
+        res["gpu_detect_chain_rtf"] = round(spectrum_s / (t["gpu_channelize"] + t["gpu_detect"] + t["features"]), 3)
     for k, v in res.items():
         print(f"{k:>18}: {v}")
     if "--json" in sys.argv:

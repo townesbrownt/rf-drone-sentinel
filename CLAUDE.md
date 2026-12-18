@@ -21,6 +21,7 @@ The full project brief (goals, verified specs, architecture, milestones) is impo
 - Check what is installed before assuming (python, pip, iverilog, verilator, cocotb, git). Ask Townes before installing system software. If Verilator is a problem on native Windows, propose WSL2 Ubuntu.
 - Vivado / Vitis 2026.2 is installed at `D:\AMDDesignTools\2026.2\` with Artix-7, Spartan-7, Zynq-7000, Zynq UltraScale+ and Kria devices (free license). Synthesis can run here in batch mode (`vivado -mode batch -source scripts/vivado_synth.tcl`); target Kria K26 and/or Artix-7 xc7a35t.
 - Townes's earlier project files live under `B:\ClaudeFiles`. The finished SystemVerilog processing engine (`townesbrownt/systemverilog-processing-engine`) shows his house style for RTL and tests.
+- **Standing rule (Townes): protect the PC.** Run every heavy job (results scripts, GPU work, benchmarks, Vivado, long simulations) through `uv run python scripts/health.py -- <command>`, which watches CPU load, RAM, free disk, drive health and GPU temperature/power/memory, pauses the job if the GPU reaches 80 C and stops it before RAM, disk or GPU memory run out. Keep runs short, avoid sustained full load, and report the peaks with the results.
 
 ## Git
 - Commit as Townes: `git config user.name "Townes Brown-Tomas"` and `git config user.email "townes.brownt@gmail.com"` (repo-local) before the first commit.

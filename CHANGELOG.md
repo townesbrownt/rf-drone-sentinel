@@ -4,6 +4,10 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (GPU path, PC health)
+- Optional GPU detection chain (`uv sync --extra gpu`; pass a CuPy array to `channelize`): 40 ms per 0.5 s scene including the copy to the GPU, 31x the original CPU code, 13x real time, same bursts as the CPU path.
+- `scripts/health.py`: wraps heavy runs, watching CPU, RAM, disk and GPU; pauses at 80 C GPU, stops before RAM/disk/GPU memory run out, refuses an unhealthy drive. Standing rule in CLAUDE.md.
+
 ### Changed (speed pass)
 - Detection chain 6.0x faster (2.4x real time on a 16-thread CPU), fixed-point model 5.8x, simulator 3.1x; cold rerun of all results 12 min -> 1.6 min. Results unchanged (metrics byte-identical, golden hashes unchanged). Details and rejected alternatives in the design log.
 - `scripts/bench_speed.py` -> `results/speed.json` (and `speed_baseline.json` from commit 14edc5b); README Speed section and reproduce-everything commands.

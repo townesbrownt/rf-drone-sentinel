@@ -1,8 +1,11 @@
 {
-  "render": 1.4989,
-  "channelize": 0.0537,
-  "detect": 0.1459,
-  "features": 0.0063,
-  "channelize_fx": 0.972,
-  "detect_chain_rtf": 2.428
+  "render": 1.3921,
+  "channelize": 0.0546,
+  "detect": 0.1363,
+  "features": 0.0087,
+  "channelize_fx": 0.9921,
+  "gpu_channelize": 0.0117,
+  "gpu_detect": 0.0191,
+  "detect_chain_rtf": 2.505,
+  "gpu_detect_chain_rtf": 12.641
 }

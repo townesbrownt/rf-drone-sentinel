@@ -9,11 +9,17 @@ dependencies = [
     "scipy",
 ]
 
+[project.optional-dependencies]
+gpu = [
+    "cupy-cuda13x[ctk]>=14.1",
+]
+
 [dependency-groups]
 dev = [
     "pytest",
     "matplotlib",
     "cocotb>=2.1.0",
+    "psutil>=7.2.2",
 ]
 
 [build-system]

@@ -95,10 +95,22 @@ Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark sc
 
 | Stage | Before | After | Speed-up |
 |---|---|---|---|
-{rows}
-The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
+{rows}{gpu(a, b)}The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's float reference moves only in the 8th significant digit (its FFT is now single precision, like the data).
 
 """
+
+
+def gpu(a, b):
+    if "gpu_detect" not in b:
+        return "\n"
+    before = a["channelize"] + a["detect"] + a["features"]
+    cpu, gpu_t = b["channelize"] + b["detect"] + b["features"], b["gpu_channelize"] + b["gpu_detect"] + b["features"]
+    return (f"| **Detection chain on CPU** | {before * 1e3:.0f} ms | {cpu * 1e3:.0f} ms | {before / cpu:.1f}x |\n"
+            f"| **Detection chain on GPU** (RTX 4070 SUPER, copy to GPU included) | {before * 1e3:.0f} ms "
+            f"| {gpu_t * 1e3:.0f} ms | {before / gpu_t:.0f}x |\n\n"
+            f"On the GPU (optional: `uv sync --extra gpu`, then pass a CuPy array to `channelize`) the chain runs "
+            f"{b['gpu_detect_chain_rtf']:.0f}x faster than real time and finds the same bursts as the CPU path. "
+            "Most of what is left is copying the capture to the GPU and per-burst bookkeeping on the CPU.\n\n")
 
 
 def main():
