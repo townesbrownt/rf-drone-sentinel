@@ -4,6 +4,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (M5, demo)
+- `docs/index.html`: animated waterfall demo with detected bursts boxed and labelled as they end, link-alert status and an optional ground-truth overlay. Data from `scripts/export_demo.py` (real pipeline, unseen scene) in `docs/demo/`.
+
 ### Added (GPU path, PC health)
 - Optional GPU detection chain (`uv sync --extra gpu`; pass a CuPy array to `channelize`): 40 ms per 0.5 s scene including the copy to the GPU, 31x the original CPU code, 13x real time, same bursts as the CPU path.
 - `scripts/health.py`: wraps heavy runs, watching CPU, RAM, disk and GPU; pauses at 80 C GPU, stops before RAM/disk/GPU memory run out, refuses an unhealthy drive. Standing rule in CLAUDE.md.

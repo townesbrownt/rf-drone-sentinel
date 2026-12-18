@@ -2,7 +2,7 @@
 
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs the front end on an FPGA: a fixed-point polyphase channelizer verified bit-exact against a Python model.
 
-> Status: simulation pipeline, fixed-point model and FPGA channelizer working (milestones M1-M4). Demo page next. Every number here comes from a script in this repo that anyone can re-run.
+> Status: simulation pipeline, fixed-point model, FPGA channelizer and demo page working (milestones M1-M5). Demo: open `docs/index.html` through a local web server (`uv run python -m http.server -d docs`). Every number here comes from a script in this repo that anyone can re-run.
 
 ## Scope
 - Detection and characterization only. Nothing here transmits, jams, or decodes control payloads.

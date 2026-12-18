@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rf-drone-sentinel: live demo</title>
+<style>
+  :root { --bg: #0d1014; --panel: #161b22; --line: #2a313b; --text: #e6e9ee; --muted: #9aa4b2;
+          --drone: #ff5a3c; --other: #7d8aa0; --truth: #4fd1c5; --ok: #3fb950; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .lede { color: var(--muted); margin: 0 0 20px; max-width: 820px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+  @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+  .scope { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 14px; }
+  button, select { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+                   padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--truth); outline-offset: 2px; }
+  label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  input[type=range] { width: 160px; }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .status { font-weight: 650; font-size: 18px; }
+  .status.alert { color: var(--drone); }
+  .status.clear { color: var(--ok); }
+  .k { color: var(--muted); font-size: 13px; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .legend span { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 22px; max-width: 860px; }
+  a { color: var(--truth); }
+</style>
+</head>
+<body>
+<main>
+  <h1>rf-drone-sentinel</h1>
+  <p class="lede">A receive-only detector watching the whole 902-928 MHz band for drone control links. This is one simulated second
+    with two ExpressLRS links hopping among LoRaWAN, smart-meter, RFID and Z-Wave traffic, played in slow motion. Each burst is boxed
+    the moment it ends, which is when the detector can first classify it.</p>
+
+  <div class="stage">
+    <section class="scope" aria-label="Waterfall">
+      <canvas id="wf" width="1000" height="620" role="img"
+              aria-label="Waterfall of the 902-928 MHz band over time, with detected bursts outlined"></canvas>
+      <div class="controls">
+        <button id="play" type="button" aria-pressed="true">Pause</button>
+        <label>Speed
+          <select id="speed">
+            <option value="0.02">1/50</option><option value="0.05" selected>1/20</option><option value="0.1">1/10</option>
+          </select></label>
+        <label><input id="truth" type="checkbox"> Ground truth</label>
+        <label><input id="others" type="checkbox" checked> Non-drone bursts</label>
+        <label>Time <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scene time"></label>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card" aria-live="polite">
+        <div class="k">Link status</div>
+        <div id="status" class="status clear">Band clear</div>
+        <div id="statusNote" class="k"></div>
+      </div>
+      <div class="card">
+        <div class="row"><span class="k">Scene time</span><span id="tNow">0 ms</span></div>
+        <div class="row"><span class="k">Bursts detected</span><span id="nDet">0</span></div>
+        <div class="row"><span class="k">Classified drone</span><span id="nDrone">0</span></div>
+        <div class="row"><span class="k">... and really drone</span><span id="nRight">-</span></div>
+      </div>
+      <div class="card legend">
+        <div><span style="background:var(--drone)"></span>Drone (ExpressLRS) burst</div>
+        <div><span style="background:var(--other)"></span>Other emitter, labelled by class</div>
+        <div><span style="border:1px dashed var(--truth)"></span>Ground truth (when shown)</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    Pipeline: 256-channel polyphase channelizer, OS-CFAR detection with hysteresis, causal hop-pattern features, gradient boosting
+    gated by a packet-clock check. An alert needs 3 drone-classified bursts on 2+ channels within 250 ms. The same channelizer runs on
+    an FPGA, bit-exact with the Python model. Signals are synthetic; nothing here transmits or decodes payloads.
+    Regenerate with <code>scripts/export_demo.py</code>. Code, measured results and design log:
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel">github.com/townesbrownt/rf-drone-sentinel</a>.
+  </footer>
+</main>
+
+<script>
+(async () => {
+  const S = await (await fetch("demo/scene.json")).json();
+  const img = new Image();
+  img.src = "demo/waterfall.png";
+  await img.decode();
+
+  const cv = document.getElementById("wf"), ctx = cv.getContext("2d");
+  const AX = 34, W = cv.width, H = cv.height - AX, WINDOW_S = 0.25;   // 250 ms of history on screen
+  const fx = f => (f - S.f_lo) / (S.f_hi - S.f_lo) * W;
+  const $ = id => document.getElementById(id);
+  const firstElrs = Math.min(...S.truth.filter(b => b.kind.startsWith("elrs")).map(b => b.t0));
+  let t = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = null;
+
+  function draw() {
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cv.width, cv.height);
+    // Waterfall rows for [t - WINDOW_S, t], newest at the top.
+    const r1 = (t - S.t0_s) / S.row_s, r0 = r1 - WINDOW_S / S.row_s;
+    const s0 = Math.max(0, r0), s1 = Math.min(S.rows, r1);
+    if (s1 > s0) {
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.translate(0, H); ctx.scale(1, -1);
+      ctx.drawImage(img, 0, s0, img.width, s1 - s0, 0, (s0 - r0) / (r1 - r0) * H, W, (s1 - s0) / (r1 - r0) * H);
+      ctx.restore();
+    }
+    const ty = tt => (t - tt) / WINDOW_S * H;
+    const box = (b, color, dash) => {
+      const x = fx(b.f - b.bw / 2), w = Math.max(fx(b.f + b.bw / 2) - x, 3);
+      ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.strokeRect(x, ty(b.t1), w, ty(b.t0) - ty(b.t1));
+      return x;
+    };
+    ctx.lineWidth = 2; ctx.font = "12px system-ui, sans-serif";
+    if ($("truth").checked)
+      for (const b of S.truth) if (b.t0 <= t && b.t1 >= t - WINDOW_S) box(b, "#4fd1c5", [4, 3]);
+    let nDet = 0, nDrone = 0, nRight = 0;
+    for (const d of S.detections) {
+      if (d.t1 > t) continue;                        // known only once the burst has ended
+      nDet++; if (d.drone) { nDrone++; if (d.truth === "elrs") nRight++; }
+      if (d.t1 < t - WINDOW_S || (!d.drone && !$("others").checked)) continue;
+      ctx.lineWidth = d.drone ? 2 : 1;
+      const x = box(d, d.drone ? "#ff5a3c" : "rgba(160,172,190,0.75)", []);
+      // Label only boxes tall enough to carry one, so dense traffic stays readable.
+      if (ty(d.t0) - ty(d.t1) > (d.drone ? 16 : 40)) {
+        ctx.fillStyle = d.drone ? "#ff5a3c" : "#c3cad5";
+        ctx.fillText(d.drone ? "ELRS" : d.cls, x + 3, Math.max(12, ty(d.t1) + 12));
+      }
+    }
+    // Frequency axis with the ISM band edges.
+    ctx.setLineDash([]); ctx.fillStyle = "#161b22"; ctx.fillRect(0, H, W, AX);
+    ctx.fillStyle = "#9aa4b2"; ctx.strokeStyle = "#3a4350"; ctx.lineWidth = 1;
+    for (let f = 900e6; f <= 930e6; f += 2e6) {
+      const x = fx(f); ctx.beginPath(); ctx.moveTo(x, H); ctx.lineTo(x, H + 5); ctx.stroke();
+      if (f % 4e6 === 0) ctx.fillText(f / 1e6 + " MHz", x - 22, H + 20);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.setLineDash([2, 4]);
+    for (const f of [902e6, 928e6]) { ctx.beginPath(); ctx.moveTo(fx(f), 0); ctx.lineTo(fx(f), H); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.fillText("now", 4, 14); ctx.fillText("-250 ms", 4, H - 6);
+
+    // Side panel.
+    $("tNow").textContent = (t * 1e3).toFixed(0) + " ms";
+    $("nDet").textContent = nDet; $("nDrone").textContent = nDrone;
+    $("nRight").textContent = nDrone ? nRight + " (" + (100 * nRight / nDrone).toFixed(0) + "%)" : "-";
+    const recent = S.alerts.some(a => a <= t && a > t - 0.25), first = S.alerts.find(a => a <= t);
+    $("status").textContent = recent ? "Drone control link" : "Band clear";
+    $("status").className = "status " + (recent ? "alert" : "clear");
+    $("statusNote").textContent = first !== undefined
+      ? `First alert ${((first - firstElrs) * 1e3).toFixed(0)} ms after the first drone packet` : "";
+    $("scrub").value = Math.round(t / S.duration_s * 1000);
+  }
+
+  function frame(ts) {
+    if (playing && last !== null) t += (ts - last) / 1000 * +$("speed").value;
+    if (t > S.duration_s) t = 0;
+    last = ts; draw(); requestAnimationFrame(frame);
+  }
+  const setPlaying = p => { playing = p; $("play").textContent = p ? "Pause" : "Play"; $("play").setAttribute("aria-pressed", p); };
+  $("play").onclick = () => setPlaying(!playing);
+  $("scrub").oninput = e => { t = e.target.value / 1000 * S.duration_s; setPlaying(false); };
+  setPlaying(playing);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
