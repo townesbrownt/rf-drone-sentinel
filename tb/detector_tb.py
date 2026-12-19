@@ -4,6 +4,8 @@ Three top levels, chosen by the runner: the whole chain from ADC samples (drone_
 the most state on their own, where hard cases are cheap to reach (burst_extract, clock_tracker).
 """
 
+import copy
+
 import cocotb
 import numpy as np
 from cocotb.clock import Clock
@@ -62,18 +64,34 @@ def records(bs):
 
 @cocotb.test(skip=TOP != "drone_detector")
 async def samples_to_alert_match_model(dut):
-    """16 ms of a 1000 Hz ELRS link, a LoRaWAN node and an RFID reader: enough packets to raise an alert."""
+    """16 ms of a 1000 Hz ELRS link, a LoRaWAN node and an RFID reader: enough packets to raise an alert. Starts with a
+    reset in the middle of a frame of live signal; the second half has random gaps in the input."""
     ems = [ElrsLink("a", "fsk1000", 14, seed=5), LoRaWanNode(snr_db=20, mean_interval_s=3e-3), RfidReader(snr_db=25, seed=3)]
     iq, _ = render(ems, 16e-3, seed=11)
     i, q = quantize_input(iq, CFG)
     bs, al, dropped = d.detect_fx(*channelize_fx(i, q, CFG))
     want = records(bs)
     assert any(b.drone for b in bs) and al and not dropped, "scene must exercise the whole chain"
+    words = (((q & 0xFFF) << 12) | (i & 0xFFF)).tolist()
     await start(dut, dut.s_axis_tvalid)
+    dut.s_axis_tvalid.value = 1
+    for w in words[100_000:150_123]:
+        dut.s_axis_tdata.value = w
+        await RisingEdge(dut.clk)
+    dut.s_axis_tvalid.value = 0
+    dut.rst.value = 1
+    await RisingEdge(dut.clk)
+    dut.rst.value = 0
+    await RisingEdge(dut.clk)
     got = collect(dut, ["burst_start", "burst_len", "burst_lo", "burst_hi", "burst_mode", "burst_drone", "alert"], dut.burst_valid)
     dut.s_axis_tvalid.value = 1
-    words = ((q & 0xFFF) << 12) | (i & 0xFFF)
-    for w in words.tolist():
+    gap = np.random.default_rng(6).random(len(words)) < 0.1
+    gap[: len(words) // 2] = False
+    for w, idle in zip(words, gap):
+        if idle:
+            dut.s_axis_tvalid.value = 0
+            await RisingEdge(dut.clk)
+            dut.s_axis_tvalid.value = 1
         dut.s_axis_tdata.value = w
         await RisingEdge(dut.clk)
     dut.s_axis_tvalid.value = 0
@@ -220,12 +238,32 @@ async def sparse_links_let_alerts_expire(dut):
     await track(dut, bs)
 
 
+def link_in_noise(rng, mode, span, same_mode, fsk, keep, t0):
+    """One link with `keep` of its packets, among random bursts shaped like its own packets and like fsk1000 ones."""
+    table = d.modes()
+    m, short = table[mode], table[5].len_min + 1
+    at = [(round(k * m.interval / d.TICK), m.len_min + 1) for k in range(span * d.TICK // m.interval) if rng.random() < keep]
+    at += [(int(t), m.len_min + 1) for t in rng.integers(0, span, same_mode)] + [(int(t), short) for t in rng.integers(0, span, fsk)]
+    lo = rng.integers(0, 250, len(at)).tolist()
+    return [d.Burst(t0 + t, n, k, k + 3, t0 + t + n + d.GAP) for (t, n), k in zip(at, lo)]
+
+
+def decisions(bs, **limits):
+    old = {k: getattr(d, k) for k in limits}
+    vars(d).update(limits)
+    out = [b.drone for b in d.track(copy.deepcopy(bs))]
+    vars(d).update(old)
+    return out
+
+
 @cocotb.test(skip=TOP != "clock_tracker")
 async def dense_history_and_back_to_back_input(dut):
-    """Over 1000 candidates inside one window: history wraps, the 511 limit and the FIFO are used."""
-    rng = np.random.default_rng(4)
-    table = d.modes()
-    bs = [d.Burst(int(s), 10, int(k), int(k) + 3, int(s) + 13) for s, k in
-          zip(np.sort(rng.integers(0, 3900, 1500)), rng.integers(0, 250, 1500))]
-    assert table[5].name == "fsk1000"
+    """Links so deep in look-alike bursts that the 511-candidate and 1024-entry limits decide some of the calls."""
+    rng = np.random.default_rng(5)
+    bs = link_in_noise(rng, 5, 6000, 1200, 0, 0.4, 0) + link_in_noise(rng, 0, 8000, 200, 3300, 0.25, 12000)
+    bs.sort(key=lambda b: b.closed)
+    base = decisions(bs)
+    assert 0 < sum(base) < len(bs)
+    for limit in (dict(HISTORY=1000), dict(HISTORY=1050), dict(MAX_N=500)):
+        assert decisions(bs, **limit) != base, f"{limit} must change a decision, or this test proves nothing"
     await track(dut, bs, burst_of=32)

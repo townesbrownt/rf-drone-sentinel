@@ -119,6 +119,7 @@ module burst_extract
   typedef enum logic [3:0] {IDLE, NEXT, READ, MATCH, MERGE, STORE, CLOSE, PEAK, SPAN, EMIT, ACCUM} state_t;
   state_t      st;
   logic [31:0] t;                        // frame number
+  // shortcut: t wraps after 76 h and packet clocks are relearned, widen it for longer unattended runs
   logic [6:0]  r;                        // run index
   logic [31:0] touch;
   logic [16:0] run_q;

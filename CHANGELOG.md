@@ -21,7 +21,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ### Added (FPGA detector, field conditions)
 - `rtl/drone_detector.sv`: the whole detector in SystemVerilog, samples in and drone alert out, bit-exact with the new integer model `sentinel.detect_fx`. Fits an Artix-7 XC7A35T (38% of LUTs) and meets 100 MHz there; misses 250 MHz on Kria K26 by 0.03 ns.
 - `bench.field_scene` and `sim.Multipath`, `sim.LoRaWanGateway`: clock error, jitter, lost packets, fading, multipath, strong interferers and an ELRS-like LoRaWAN gateway.
-- `scripts/run_detector.py` -> `results/detector_metrics.json`: final test on new scenes, clean and harsh. Harsh: 39 of 40 drone scenes caught, no false alerts in 620 s, 76% / 71% of bursts recognised with 1 / 2 drones (software detector: 66% / 60%).
+- `scripts/run_detector.py` -> `results/detector_metrics.json`: final test on new scenes, clean and harsh. Harsh: 39 of 40 drone scenes caught, no false alerts in 620 s, 76% / 70% of bursts recognised with 1 / 2 drones (software detector: 66% / 59%).
 - Steady signals are masked so a drone packet on top of one is still recognised.
 
 ### Changed (false alerts)

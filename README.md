@@ -72,10 +72,10 @@ Per-class confusion for the learned model (per detection):
 | | Software, clean | **FPGA, clean** | Software, harsh | **FPGA, harsh** |
 |---|---|---|---|---|
 | ELRS bursts recognised, 1 drone | 78% | 87% | 66% | 76% |
-| ELRS bursts recognised, 2 drones at once | 68% | 79% | 60% | 71% |
+| ELRS bursts recognised, 2 drones at once | 67% | 79% | 59% | 70% |
 | "Drone" calls that match a real drone packet | 99.8% | 99.8% | 99.7% | 99.7% |
 | Drone scenes with a correct alert | 40/40 | 40/40 | 39/40 | 39/40 |
-| Median / max time to first correct alert | 83 / 550 ms | 44 / 270 ms | 67 / 590 ms | 59 / 510 ms |
+| Median / max time to first correct alert | 83 / 550 ms | 47 / 270 ms | 67 / 590 ms | 60 / 510 ms |
 | False alerts / drone-free seconds | 0 / 20 | 0 / 20 | 0 / 620 | 0 / 620 |
 
 With 0 false alerts in 620 s of harsh drone-free traffic, the FPGA detector's rate is below 18 per hour with 95% confidence for this simulated mix. It is still simulation: no real captures have been tested.

@@ -7,7 +7,7 @@
   "software": {
    "burst_recall_1_drone": 0.7790551181102362,
    "elrs_bursts_1_drone": 6350,
-   "burst_recall_2_drone": 0.681596958174905,
+   "burst_recall_2_drone": 0.6749809885931559,
    "elrs_bursts_2_drone": 13150,
    "precision": 0.9975463664573861,
    "drone_scenes": 40,
@@ -19,15 +19,15 @@
    "false_alerts_per_hour_95ub": 539.2318092397181
   },
   "fpga": {
-   "burst_recall_1_drone": 0.8675590551181103,
+   "burst_recall_1_drone": 0.8674015748031496,
    "elrs_bursts_1_drone": 6350,
-   "burst_recall_2_drone": 0.7936121673003802,
+   "burst_recall_2_drone": 0.7870722433460076,
    "elrs_bursts_2_drone": 13150,
    "precision": 0.9976094614997484,
    "drone_scenes": 40,
    "drone_scenes_alerted": 40,
-   "ttfd_ms_median": 44.399593749999994,
-   "ttfd_ms_max": 269.98840624999997,
+   "ttfd_ms_median": 47.047937499999996,
+   "ttfd_ms_max": 270.15240624999996,
    "false_alert_episodes": 0,
    "drone_free_seconds": 20.0,
    "false_alerts_per_hour_95ub": 539.2318092397181
@@ -38,7 +38,7 @@
   "software": {
    "burst_recall_1_drone": 0.6597793731395553,
    "elrs_bursts_1_drone": 5711,
-   "burst_recall_2_drone": 0.5957069213217274,
+   "burst_recall_2_drone": 0.588946167497676,
    "elrs_bursts_2_drone": 11833,
    "precision": 0.9973989781699953,
    "drone_scenes": 40,
@@ -52,13 +52,13 @@
   "fpga": {
    "burst_recall_1_drone": 0.7564349500963053,
    "elrs_bursts_1_drone": 5711,
-   "burst_recall_2_drone": 0.7097101326797938,
+   "burst_recall_2_drone": 0.7015127186681315,
    "elrs_bursts_2_drone": 11833,
    "precision": 0.9971557241052382,
    "drone_scenes": 40,
    "drone_scenes_alerted": 39,
-   "ttfd_ms_median": 59.47096875,
-   "ttfd_ms_max": 509.96753125000004,
+   "ttfd_ms_median": 59.63496875,
+   "ttfd_ms_max": 510.13153124999997,
    "false_alert_episodes": 0,
    "drone_free_seconds": 620.0,
    "false_alerts_per_hour_95ub": 17.39457449160381

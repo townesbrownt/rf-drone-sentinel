@@ -1,7 +1,8 @@
 """Score the FPGA detector (sentinel.detect_fx, bit-exact with rtl/drone_detector.sv) against the floating-point
 software detector, in clean scenes and under field-like conditions (sentinel.bench.field_scene).
 
-Writes results/detector_metrics.json. Scenes are cached in results/cache/, so an interrupted run resumes.
+Writes results/detector_metrics.json. Scenes are cached in results/cache/, so an interrupted run resumes: delete
+results/cache/detector_* after changing either detector.
 Usage: uv run python scripts/health.py -- uv run python scripts/run_detector.py
 """
 
@@ -59,8 +60,10 @@ def score(scenes, name):
         ok = [any(same_burst(d, lab) for lab in s["labels"]) for d in dets]
         right += ok
         if n:
-            recall[n] += [any(overlaps(d, lab) for d in dets) for lab in s["labels"]]
-            good = alerts([d for d, k in zip(dets, ok) if k], [True] * sum(ok))  # only true packets may raise it
+            recall[n] += [any(same_burst(d, lab) for d in dets) for lab in s["labels"]]
+            # each detector's own alerts; one counts if a correct call raised it (reported within 4 frames of its end)
+            ends = [d.stop_s for d, k in zip(dets, ok) if k]
+            good = [t for t in al if any(abs(t - e) < 4.5 * FRAME_S for e in ends)]
             first.append(good[0] - s["labels"][0].start_s if good else None)
     found = [t for t in first if t is not None]
     hours = free_s / 3600
