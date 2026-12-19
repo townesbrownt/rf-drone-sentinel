@@ -1,6 +1,6 @@
 import numpy as np
 
-from sentinel.classify import FEATURES, alerts, features, gated, rules, truth
+from sentinel.classify import FEATURES, alerts, features, gated, rules, tracked, truth
 from sentinel.dsp import Detection, channelize, detect
 from sentinel.sim import ElrsLink, ZWaveNode, render
 
@@ -55,3 +55,24 @@ def test_clock_gate_passes_interleaved_drones_and_blocks_random_traffic():
     rand = [_det(t, 903e6 + 0.4e6 * rng.integers(60)) for t in np.sort(rng.uniform(0, 0.2, 30))]
     xr = features(rand)
     assert np.mean(gated(["elrs"] * len(rand), xr) == "elrs") < 0.3
+
+
+def test_tracker_finds_interleaved_links_and_ignores_random_traffic():
+    toa = 4.38e-3  # 200 Hz LoRa packet
+    a = [_det(i * 5e-3, 903.5e6 + 0.6e6 * (7 * (i // 4) % 40), dur=toa) for i in range(40)]
+    b = [_det(2.5e-3 + i * 5e-3, 904.1e6 + 0.6e6 * (11 * (i // 4) % 39), dur=toa) for i in range(40)]
+    rng = np.random.default_rng(1)
+    # worst-case confuser: right length and width, random times and channels
+    rand = [_det(t, 903.5e6 + 0.6e6 * rng.integers(40), dur=toa) for t in np.sort(rng.uniform(0, 2.0, 400))]
+    both = sorted(a + b, key=lambda d: d.start_s)
+    p = tracked(both)
+    assert np.all(p[20:] == "elrs") and p[0] == "other"
+    assert np.mean(tracked(rand) == "elrs") < 0.005
+    one_channel = [_det(i * 5e-3, 915.5e6, dur=toa) for i in range(40)]
+    assert set(tracked(one_channel)) == {"other"}
+    assert len(tracked([])) == 0
+
+
+def test_tracker_is_causal():
+    dets = [_det(i * 5e-3, 903.5e6 + 0.6e6 * (7 * (i // 4) % 40), dur=4.38e-3) for i in range(30)]
+    assert list(tracked(dets)[:15]) == list(tracked(dets[:15]))

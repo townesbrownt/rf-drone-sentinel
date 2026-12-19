@@ -1,8 +1,8 @@
 """Classifier metrics on the fixed benchmark scenes (sentinel.bench).
 
-Trains gradient boosting on TRAIN_SEEDS, scores rules and GBM on TEST_SEEDS. Writes
+Trains gradient boosting on TRAIN_SEEDS, scores it, the rules and the packet-clock tracker on TEST_SEEDS. Writes
 results/classification_metrics.json and docs/img/confusion.png.
-Usage: uv run python scripts/run_classification.py
+Usage: uv run python scripts/health.py -- uv run python scripts/run_classification.py
 """
 
 import json
@@ -14,11 +14,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.stats import chi2
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import confusion_matrix
 
-from sentinel.bench import FREE_SEEDS, pmap, SCENE_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
-from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, gated, rules, truth
+from sentinel.bench import FREE_S, FREE_SEEDS, pmap, SCENE_S, TEST_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
+from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, gated, rules, tracked, truth
 from sentinel.dsp import channelize, detect
 from sentinel.metrics import overlaps
 from sentinel.sim import WIDEBAND, render
@@ -26,15 +27,15 @@ from sentinel.sim import WIDEBAND, render
 FS, FC = WIDEBAND["fs"], WIDEBAND["fc"]
 
 
-def run_scene(seed, n_drones=None):
+def run_scene(seed, n_drones=None, dur_s=SCENE_S):
     """Cached in results/cache/ (gitignored): the DSP is deterministic, so reruns only redo classification."""
-    path = pathlib.Path(f"results/cache/scene_{seed}_{n_drones}.pkl")
+    path = pathlib.Path(f"results/cache/scene_{seed}_{n_drones}_{dur_s}.pkl")
     if path.exists():
         out = pickle.loads(path.read_bytes())
         out["x"] = features(out["dets"])  # features are cheap; recompute so feature changes need no DSP rerun
         return out
     path.parent.mkdir(parents=True, exist_ok=True)
-    out = _run_scene(seed, n_drones)
+    out = _run_scene(seed, n_drones, dur_s)
     path.write_bytes(pickle.dumps(out))
     return out
 
@@ -43,11 +44,11 @@ def run_scene_job(job):
     return run_scene(*job)
 
 
-def _run_scene(seed, n_drones=None):
+def _run_scene(seed, n_drones, dur_s):
     ems = scene_emitters(seed, n_drones)
-    iq, labels = render(ems, SCENE_S, seed=seed, **WIDEBAND)
+    iq, labels = render(ems, dur_s, seed=seed, **WIDEBAND)
     dets = sorted(detect(channelize(iq), FS, FC), key=lambda d: d.start_s)
-    return dict(seed=seed, n_drones=seed % 3 if n_drones is None else n_drones, labels=labels, dets=dets, x=features(dets), y=truth(dets, labels))
+    return dict(seed=seed, dur_s=dur_s, n_drones=seed % 3 if n_drones is None else n_drones, labels=labels, dets=dets, x=features(dets), y=truth(dets, labels))
 
 
 def false_alert_episodes(scene, pred):
@@ -70,7 +71,7 @@ def score(scenes, preds):
     ttfd, false_alerts, free_s = [], 0, 0.0
     for s, q in zip(scenes, preds):
         if s["n_drones"] == 0:
-            free_s += SCENE_S
+            free_s += s["dur_s"]
             false_alerts += false_alert_episodes(s, q)
         else:
             # time to first *correct* alert: only bursts that really are ELRS may trigger it
@@ -88,9 +89,9 @@ def score(scenes, preds):
 
 def main():
     # (seed, n_drones): drone count cycles with the seed, except the drone-free set
-    scenes = pmap(run_scene_job, [(s, None) for s in [*TRAIN_SEEDS, *TEST_SEEDS]] + [(s, 0) for s in FREE_SEEDS])
-    n_tr, n_te = len(TRAIN_SEEDS), len(TEST_SEEDS)
-    train, test, free = scenes[:n_tr], scenes[n_tr : n_tr + n_te], scenes[n_tr + n_te :]
+    train = pmap(run_scene_job, [(s, None) for s in TRAIN_SEEDS])
+    test = pmap(run_scene_job, [(s, None, TEST_S) for s in TEST_SEEDS], workers=6)
+    free = pmap(run_scene_job, [(s, 0, FREE_S) for s in FREE_SEEDS], workers=4)
     xt = np.concatenate([s["x"] for s in train])
     yt = np.concatenate([s["y"] for s in train])
     gbm = HistGradientBoostingClassifier(max_iter=200, random_state=0).fit(xt, yt)
@@ -98,18 +99,23 @@ def main():
     res_rules = score(test, [rules(sc["x"]) for sc in test])
     res_gbm = score(test, gbm_preds)
     res_gated = score(test, [gated(q, sc["x"]) if len(q) else q for q, sc in zip(gbm_preds, test)])
+    res_tracked = score(test, [tracked(sc["dets"]) for sc in test])
     gbm_fn = lambda x: gbm.predict(x) if len(x) else np.array([], str)  # noqa: E731
-    for res, fn in ((res_rules, rules), (res_gbm, gbm_fn), (res_gated, lambda x: gated(gbm_fn(x), x) if len(x) else gbm_fn(x))):
-        res["false_alert_episodes"] += sum(false_alert_episodes(sc, fn(sc["x"])) for sc in free)
-        res["drone_free_seconds"] += len(free) * SCENE_S
+    for res, fn in ((res_rules, lambda sc: rules(sc["x"])), (res_gbm, lambda sc: gbm_fn(sc["x"])),
+                    (res_gated, lambda sc: gated(gbm_fn(sc["x"]), sc["x"])), (res_tracked, lambda sc: tracked(sc["dets"]))):
+        res["false_alert_episodes"] += sum(false_alert_episodes(sc, fn(sc)) for sc in free)
+        res["drone_free_seconds"] += len(free) * FREE_S
+        hours = res["drone_free_seconds"] / 3600
+        res["false_alerts_per_hour"] = res["false_alert_episodes"] / hours
+        res["false_alerts_per_hour_95ub"] = float(chi2.ppf(0.95, 2 * res["false_alert_episodes"] + 2) / 2 / hours)
     y = np.concatenate([sc["y"] for sc in test])
     cm = confusion_matrix(y, np.concatenate(gbm_preds), labels=CLASSES)
     res_gbm["confusion"] = cm.tolist()
     res_gbm["recall_by_class"] = {c: float(cm[i, i] / cm[i].sum()) if cm[i].sum() else None
                                   for i, c in enumerate(CLASSES)}
     res = dict(classes=CLASSES, features=FEATURES, train_scenes=len(train), test_scenes=len(test),
-               scene_s=SCENE_S, train_detections=len(yt), test_detections=len(y),
-               test_labels=sum(len(sc["labels"]) for sc in test), rules=res_rules, gbm=res_gbm, gated=res_gated)
+               scene_s=TEST_S, free_scenes=len(free), train_detections=len(yt), test_detections=len(y),
+               test_labels=sum(len(sc["labels"]) for sc in test), rules=res_rules, gbm=res_gbm, gated=res_gated, tracked=res_tracked)
     with open("results/classification_metrics.json", "w") as f:
         json.dump(res, f, indent=1)
     fig, ax = plt.subplots(figsize=(6.5, 5.5))

@@ -45,18 +45,20 @@ Noise only: 3 false bursts in 40 s (270/h, 95% upper bound 698/h).
 
 ![Pd vs SNR](docs/img/pd_vs_snr.png)
 
-**Drone vs everything else** (20 test scenes of 0.5 s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus 40 drone-free scenes):
+**Drone vs everything else** (60 test scenes of 1 s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus 300 drone-free scenes). None of these scenes was used to design or tune anything:
 
-| | Rules baseline | Gradient boosting | Boosting + clock gate |
-|---|---|---|---|
-| ELRS bursts recognised, 1 drone (263 bursts) | 57% | 81% | 71% |
-| ELRS bursts recognised, 2 drones at once (862 bursts) | 43% | 80% | 64% |
-| Detections called "drone" that really are | 97% | 94% | 96% |
-| Drone scenes with a correct alert | 12/14 | 14/14 | 14/14 |
-| Median / max time to first correct alert | 174 / 495 ms | 59 / 179 ms | 89 / 259 ms |
-| False alert episodes in 23 s drone-free | 0 | 4 | 1 |
+| | Rules baseline | Gradient boosting | Boosting + clock gate | **Packet-clock tracker** |
+|---|---|---|---|---|
+| ELRS bursts recognised, 1 drone (4225 bursts) | 59% | 78% | 75% | 73% |
+| ELRS bursts recognised, 2 drones at once (10925 bursts) | 50% | 74% | 67% | 71% |
+| Detections called "drone" that really are | 98.2% | 96.5% | 97.9% | 99.4% |
+| Drone scenes with a correct alert | 37/40 | 40/40 | 40/40 | 39/40 |
+| Median / max time to first correct alert | 64 / 470 ms | 27 / 190 ms | 44 / 289 ms | 44 / 350 ms |
+| **False alerts in 620 s drone-free** | 2 | 257 | 111 | 0 |
 
-The gate keeps a burst as "drone" only if similar recent bursts follow a regular packet clock (checked per burst, so two interleaved drones still pass); smart meters and LoRaWAN transmit at random times and fail it. Its threshold was picked by cross-validation on training scenes, never on the test scenes.
+The tracker is the detector's decision stage. It needs no training: it tests whether a burst's start time lines up with earlier bursts on one of ExpressLRS's published packet clocks, and calls it a drone only if that would happen by chance less than once in 10,000 tests. Smart meters and LoRaWAN transmit at random times and fail it. Zero false alerts in 620 s means a rate below 18 per hour with 95% confidence for this simulated traffic mix, not zero.
+
+Limits: the simulated drones are generated from the same timing table the tracker uses, with no jitter or clock drift, so the recognition and alert-time figures are best case. The tracker only knows the six ExpressLRS packet formats in the simulator, and no simulated confuser sends 250-750 kHz wide packets of the right length on a matching clock. Real traffic has not been tested.
 
 Per-class confusion for the learned model (per detection):
 
@@ -87,17 +89,17 @@ Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark sc
 
 | Stage | Before | After | Speed-up |
 |---|---|---|---|
-| Simulate scene | 4606 ms | 1392 ms | 3.3x |
-| Float channelizer | 444 ms | 55 ms | 8.1x |
-| CFAR detection + burst extraction | 786 ms | 136 ms | 5.8x |
-| Hop-pattern features | 6 ms | 9 ms | 0.7x |
-| Fixed-point (bit-exact) channelizer | 5618 ms | 992 ms | 5.7x |
-| **Detection chain on CPU** | 1236 ms | 200 ms | 6.2x |
-| **Detection chain on GPU** (RTX 4070 SUPER, copy to GPU included) | 1236 ms | 40 ms | 31x |
+| Simulate scene | 4606 ms | 1352 ms | 3.4x |
+| Float channelizer | 444 ms | 42 ms | 10.6x |
+| CFAR detection + burst extraction | 786 ms | 129 ms | 6.1x |
+| Drone decision (before: hop features only; now: packet-clock tracker) | 6 ms | 4 ms | 1.8x |
+| Fixed-point (bit-exact) channelizer | 5618 ms | 829 ms | 6.8x |
+| **Detection chain on CPU** | 1236 ms | 175 ms | 7.1x |
+| **Detection chain on GPU** (RTX 4070 SUPER, copy to GPU included) | 1236 ms | 32 ms | 39x |
 
-On the GPU (optional: `uv sync --extra gpu`, then pass a CuPy array to `channelize`) the chain runs 13x faster than real time and finds the same bursts as the CPU path. Most of what is left is copying the capture to the GPU and per-burst bookkeeping on the CPU.
+On the GPU (optional: `uv sync --extra gpu`, then pass a CuPy array to `channelize`) the chain runs 16x faster than real time and finds the same bursts as the CPU path. Most of what is left is copying the capture to the GPU and per-burst bookkeeping on the CPU.
 
-The detection chain (channelizer + detection + features) now processes 2.5 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
+The detection chain (channelizer + detection + drone decision) now processes 2.9 s of 32 MS/s spectrum per second of compute (was 0.40 s), so it keeps up with the live band in Python. The speed pass itself changed no results: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
 
 <!-- results:end -->
 
@@ -106,7 +108,7 @@ The detection chain (channelizer + detection + features) now processes 2.5 s of 
 uv sync
 uv run pytest
 ```
-Regenerate every result (about 1.5 minutes; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
+Regenerate every result (about 15 minutes, nearly all of it the long false-alert test; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
 ```
 uv run python scripts/run_detection_metrics.py
 uv run python scripts/run_classification.py

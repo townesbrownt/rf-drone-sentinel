@@ -1,4 +1,4 @@
-"""Hop-pattern features and burst classifiers (rules baseline and gradient boosting).
+"""Hop-pattern features and burst classifiers (rules baseline, gradient boosting, packet-clock tracker).
 
 Features are causal: each detection only looks at detections that started before it, within
 CONTEXT_S. So a classification is available as soon as the burst ends, and time-to-first-detection
@@ -6,8 +6,10 @@ is honest.
 """
 
 import numpy as np
+from scipy.stats import binom
 
 from .metrics import overlaps
+from .sim import ELRS_MODES
 
 CONTEXT_S = 0.25  # long enough for 3 hops of the slowest ELRS mode (25 Hz, 80 ms dwell)
 CLASSES = ["elrs", "lorawan", "rfid", "ami", "zwave", "noise"]
@@ -102,3 +104,49 @@ def gated(pred, x):
     regular = ((x[:, FEATURES.index("cadence_score")] >= CADENCE_GATE)
                | (x[:, FEATURES.index("clock_count")] >= CLOCK_GATE))
     return np.where((np.asarray(pred) == "elrs") & regular, "elrs", "other")
+
+
+CLOCK_TOL_S = 80e-6  # start-time error allowed against the packet grid (detector frames are 64 us)
+TOA_TOL_S = 0.2e-3  # burst length error allowed against the mode's packet length
+BW_HZ = (240e3, 800e3)  # measured width of a 500 kHz LoRa or 300 kbps GFSK packet, in 125 kHz steps
+MIN_EVIDENCE = 4.0  # alignment must be less likely than 1 in 10^4 by chance; chosen on tuning scenes only
+
+
+def clock_evidence(dets):
+    """Test each burst against every published ELRS packet clock. Return (N, 3): evidence, channels, mode index.
+
+    For one mode, candidates are bursts with that mode's packet length and bandwidth. If traffic were random,
+    each earlier candidate would land on this burst's packet grid with probability 2 * CLOCK_TOL_S / interval, so
+    the number that do is binomial. Evidence is -log10 P(at least that many by chance). Interleaved drones do not
+    disturb each other: each burst is tested on its own grid. Causal; dets must be sorted by start time.
+    """
+    t = np.array([d.start_s for d in dets])
+    e = np.array([d.stop_s for d in dets])
+    f = np.array([d.freq_hz for d in dets])
+    bw = np.array([d.bw_hz for d in dets])
+    out = np.zeros((len(dets), 3))
+    out[:, 2] = -1
+    for mi, m in enumerate(ELRS_MODES.values()):
+        per = m["interval"]
+        cand = np.flatnonzero((np.abs(e - t - m["toa"]) <= TOA_TOL_S) & (bw >= BW_HZ[0]) & (bw <= BW_HZ[1]))
+        first = np.searchsorted(t[cand], t[cand] - max(CONTEXT_S, 8 * per))
+        for a, i in enumerate(cand):
+            j = cand[first[a] : a]
+            j = j[e[j] <= e[i]]  # causal: finished by the time this burst ends
+            r = (t[i] - t[j]) / per
+            k = np.round(r)
+            on_grid = j[(k >= 1) & (np.abs(r - k) * per <= CLOCK_TOL_S)]
+            if not len(on_grid):
+                continue
+            ev = -binom.logsf(len(on_grid) - 1, len(j), 2 * CLOCK_TOL_S / per) / np.log(10)
+            if ev > out[i, 0]:
+                # 600 kHz is the ELRS channel spacing, so a jittery frequency estimate is not a new channel
+                out[i] = ev, len(np.unique(np.round(f[np.r_[on_grid, i]] / 600e3))), mi
+    return out
+
+
+def tracked(dets):
+    """Packet-clock tracker: "elrs" if the burst sits on an ELRS packet clock too regular to be chance and the
+    link has been seen on 2+ channels. Needs no training."""
+    c = clock_evidence(dets)
+    return np.where((c[:, 0] >= MIN_EVIDENCE) & (c[:, 1] >= 2), "elrs", "other")

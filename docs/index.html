@@ -79,8 +79,8 @@
   </div>
 
   <footer>
-    Pipeline: 256-channel polyphase channelizer, OS-CFAR detection with hysteresis, causal hop-pattern features, gradient boosting
-    gated by a packet-clock check. An alert needs 3 drone-classified bursts on 2+ channels within 250 ms. The same channelizer runs on
+    Pipeline: 256-channel polyphase channelizer, OS-CFAR detection with hysteresis, then a packet-clock
+    tracker that calls a burst a drone only when its timing fits an ExpressLRS packet clock too well to be chance. An alert needs 3 drone-classified bursts on 2+ channels within 250 ms. The same channelizer runs on
     an FPGA, bit-exact with the Python model. The drone or not-drone decision is what the detector is built for; the names on other bursts are rougher (smart meters are often
     labelled lorawan). Signals are synthetic; nothing here transmits or decodes payloads.
     Regenerate with <code>scripts/export_demo.py</code>. Code, measured results and design log:

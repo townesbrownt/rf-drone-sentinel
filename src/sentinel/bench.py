@@ -8,9 +8,9 @@ import numpy as np
 from .sim import ELRS_MODES, AmiMeter, ElrsLink, LoRaWanNode, RfidReader, ZWaveNode
 
 TRAIN_SEEDS = range(0, 30)
-TEST_SEEDS = range(100, 120)
-FREE_SEEDS = range(200, 240)  # extra drone-free scenes for the false-alert rate
-SCENE_S = 0.5
+TEST_SEEDS = range(5000, 5060)  # never used for tuning; 100-119 and 200-239 were the test scenes before the tracker
+FREE_SEEDS = range(6000, 6300)  # drone-free scenes for the false-alert rate
+SCENE_S, TEST_S, FREE_S = 0.5, 1.0, 2.0  # scene lengths: training, test, drone-free
 
 
 def scene_emitters(seed, n_drones=None):
@@ -30,7 +30,7 @@ def scene_emitters(seed, n_drones=None):
 def pmap(fn, items, workers=min(8, os.cpu_count())):
     """Map fn over items in worker processes, results in order. Scenes are independent, and rendering
     is single-threaded Python/NumPy, so processes give the near-linear speedup threads cannot.
-    About 0.6 GB per worker for a 0.5 s wideband scene. fn must be a module-level function."""
+    About 0.6 GB per worker for a 0.5 s wideband scene, so use fewer workers for longer ones. fn must be a module-level function."""
     with ProcessPoolExecutor(workers, initializer=_share_cores, initargs=(workers,)) as ex:
         return list(ex.map(fn, items))
 

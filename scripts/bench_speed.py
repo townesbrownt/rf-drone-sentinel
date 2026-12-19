@@ -11,7 +11,7 @@ import sys
 import time
 
 from sentinel.bench import SCENE_S, scene_emitters
-from sentinel.classify import features
+from sentinel.classify import tracked
 from sentinel.dsp import channelize, detect
 from sentinel.fixed import FxConfig, channelize_fx, quantize_input
 from sentinel.sim import WIDEBAND, render
@@ -20,7 +20,7 @@ SEEDS = (101, 102, 202)  # 1 drone, 2 drones, drone-free
 
 
 def main():
-    t = dict(render=0.0, channelize=0.0, detect=0.0, features=0.0, channelize_fx=0.0)
+    t = dict(render=0.0, channelize=0.0, detect=0.0, decide=0.0, channelize_fx=0.0)
     for seed in SEEDS:
         t0 = time.perf_counter()
         iq, _ = render(scene_emitters(seed), SCENE_S, seed=seed, **WIDEBAND)
@@ -29,7 +29,7 @@ def main():
         t2 = time.perf_counter()
         dets = sorted(detect(y, WIDEBAND["fs"], WIDEBAND["fc"]), key=lambda d: d.start_s)
         t3 = time.perf_counter()
-        features(dets)
+        tracked(dets)
         t4 = time.perf_counter()
         channelize_fx(*quantize_input(iq, FxConfig()), FxConfig())
         t5 = time.perf_counter()
@@ -52,9 +52,9 @@ def main():
             t["gpu_detect"] = t.get("gpu_detect", 0.0) + t7 - t6
     spectrum_s = SCENE_S * len(SEEDS)
     res = {k: round(v / len(SEEDS), 4) for k, v in t.items()}  # seconds per 0.5 s scene
-    res["detect_chain_rtf"] = round(spectrum_s / (t["channelize"] + t["detect"] + t["features"]), 3)
+    res["detect_chain_rtf"] = round(spectrum_s / (t["channelize"] + t["detect"] + t["decide"]), 3)
     if "gpu_detect" in t:
-        res["gpu_detect_chain_rtf"] = round(spectrum_s / (t["gpu_channelize"] + t["gpu_detect"] + t["features"]), 3)
+        res["gpu_detect_chain_rtf"] = round(spectrum_s / (t["gpu_channelize"] + t["gpu_detect"] + t["decide"]), 3)
     for k, v in res.items():
         print(f"{k:>18}: {v}")
     if "--json" in sys.argv:

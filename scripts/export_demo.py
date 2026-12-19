@@ -1,6 +1,6 @@
 """Export one demo scene for the web page (docs/index.html): a waterfall image plus every detection with its
 class, the drone/not-drone decision, link alerts and the ground truth. Everything comes from the real pipeline:
-simulator -> channelizer -> CFAR -> features -> gated gradient boosting trained on the training scenes.
+simulator -> channelizer -> CFAR -> packet-clock tracker. Gradient boosting only names the non-drone bursts.
 
 Usage: uv run python scripts/health.py -- uv run python scripts/export_demo.py
 """
@@ -14,7 +14,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 from run_classification import run_scene_job
 from sentinel.bench import TRAIN_SEEDS, pmap, scene_emitters
-from sentinel.classify import alerts, features, gated, truth
+from sentinel.classify import alerts, features, tracked, truth
 from sentinel.dsp import N_CH, TAPS, channelize, detect
 from sentinel.sim import WIDEBAND, render
 
@@ -35,7 +35,7 @@ def main():
     dets = sorted(detect(y, FS, FC), key=lambda d: d.start_s)
     x = features(dets)
     cls = gbm.predict(x)
-    drone = gated(cls, x) == "elrs"
+    drone = tracked(dets) == "elrs"
     al = alerts(dets, drone)
 
     # Waterfall: peak of the detector's averaged power in each ~1 ms row, in dB over the median noise.

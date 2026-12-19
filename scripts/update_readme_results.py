@@ -4,15 +4,21 @@ Usage: uv run python scripts/update_readme_results.py
 """
 
 import json
+import math
 import re
 
-from sentinel.bench import FREE_SEEDS
+
+def row(label, fn):
+    """One README table row: fn applied to each classifier's metrics."""
+    ms = json.load(open("results/classification_metrics.json"))
+    return f"| {label} | " + " | ".join(fn(ms[k]) for k in ("rules", "gbm", "gated", "tracked")) + " |\n"
 
 
 def section():
     d = json.load(open("results/detection_metrics.json"))
     c = json.load(open("results/classification_metrics.json"))
-    r, g, h, na = c["rules"], c["gbm"], c["gated"], d["noise_only"]
+    na = d["noise_only"]
+    r, t = c["rules"], c["tracked"]
     pct = lambda v: f"{100 * v:.0f}%"  # noqa: E731
     pd = lambda m, snr: next(x["pd"] for x in d["pd_vs_snr"][m] if x["snr_db"] == snr)  # noqa: E731
     synth = json.load(open("results/synth.json"))
@@ -29,18 +35,14 @@ Noise only: {na['false_detections']} false bursts in {na['seconds']:.0f} s ({na[
 
 ![Pd vs SNR](docs/img/pd_vs_snr.png)
 
-**Drone vs everything else** ({c['test_scenes']} test scenes of {c['scene_s']} s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus {len(FREE_SEEDS)} drone-free scenes):
+**Drone vs everything else** ({c['test_scenes']} test scenes of {c['scene_s']:g} s with 0-2 ELRS links among LoRaWAN, RFID, smart-meter and Z-Wave traffic, plus {c['free_scenes']} drone-free scenes). None of these scenes was used to design or tune anything:
 
-| | Rules baseline | Gradient boosting | Boosting + clock gate |
-|---|---|---|---|
-| ELRS bursts recognised, 1 drone ({r['elrs_bursts_1_drone']} bursts) | {pct(r['burst_recall_1_drone'])} | {pct(g['burst_recall_1_drone'])} | {pct(h['burst_recall_1_drone'])} |
-| ELRS bursts recognised, 2 drones at once ({r['elrs_bursts_2_drone']} bursts) | {pct(r['burst_recall_2_drone'])} | {pct(g['burst_recall_2_drone'])} | {pct(h['burst_recall_2_drone'])} |
-| Detections called "drone" that really are | {pct(r['detection_precision'])} | {pct(g['detection_precision'])} | {pct(h['detection_precision'])} |
-| Drone scenes with a correct alert | {r['drone_scenes_alerted']}/{r['drone_scenes']} | {g['drone_scenes_alerted']}/{g['drone_scenes']} | {h['drone_scenes_alerted']}/{h['drone_scenes']} |
-| Median / max time to first correct alert | {r['ttfd_ms_median']:.0f} / {r['ttfd_ms_max']:.0f} ms | {g['ttfd_ms_median']:.0f} / {g['ttfd_ms_max']:.0f} ms | {h['ttfd_ms_median']:.0f} / {h['ttfd_ms_max']:.0f} ms |
-| False alert episodes in {g['drone_free_seconds']:.0f} s drone-free | {r['false_alert_episodes']} | {g['false_alert_episodes']} | {h['false_alert_episodes']} |
+| | Rules baseline | Gradient boosting | Boosting + clock gate | **Packet-clock tracker** |
+|---|---|---|---|---|
+{row(f"ELRS bursts recognised, 1 drone ({r['elrs_bursts_1_drone']} bursts)", lambda m: pct(m['burst_recall_1_drone']))}{row(f"ELRS bursts recognised, 2 drones at once ({r['elrs_bursts_2_drone']} bursts)", lambda m: pct(m['burst_recall_2_drone']))}{row('Detections called "drone" that really are', lambda m: f"{100 * m['detection_precision']:.1f}%")}{row("Drone scenes with a correct alert", lambda m: f"{m['drone_scenes_alerted']}/{m['drone_scenes']}")}{row("Median / max time to first correct alert", lambda m: f"{m['ttfd_ms_median']:.0f} / {m['ttfd_ms_max']:.0f} ms")}{row(f"**False alerts in {t['drone_free_seconds']:.0f} s drone-free**", lambda m: str(m['false_alert_episodes']))}
+The tracker is the detector's decision stage. It needs no training: it tests whether a burst's start time lines up with earlier bursts on one of ExpressLRS's published packet clocks, and calls it a drone only if that would happen by chance less than once in 10,000 tests. Smart meters and LoRaWAN transmit at random times and fail it. Zero false alerts in {t['drone_free_seconds']:.0f} s means a rate below {math.ceil(t['false_alerts_per_hour_95ub'])} per hour with 95% confidence for this simulated traffic mix, not zero.
 
-The gate keeps a burst as "drone" only if similar recent bursts follow a regular packet clock (checked per burst, so two interleaved drones still pass); smart meters and LoRaWAN transmit at random times and fail it. Its threshold was picked by cross-validation on training scenes, never on the test scenes.
+Limits: the simulated drones are generated from the same timing table the tracker uses, with no jitter or clock drift, so the recognition and alert-time figures are best case. The tracker only knows the six ExpressLRS packet formats in the simulator, and no simulated confuser sends 250-750 kHz wide packets of the right length on a matching clock. Real traffic has not been tested.
 
 Per-class confusion for the learned model (per detection):
 
@@ -88,14 +90,15 @@ One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband m
 def speed():
     a, b = json.load(open("results/speed_baseline.json")), json.load(open("results/speed.json"))
     names = dict(render="Simulate scene", channelize="Float channelizer", detect="CFAR detection + burst extraction",
-                 features="Hop-pattern features", channelize_fx="Fixed-point (bit-exact) channelizer")
+                 decide="Drone decision (before: hop features only; now: packet-clock tracker)", channelize_fx="Fixed-point (bit-exact) channelizer")
+    a["decide"] = a["features"]  # the decision stage was features + model then; only the features were timed
     rows = "".join(f"| {n} | {a[k] * 1e3:.0f} ms | {b[k] * 1e3:.0f} ms | {a[k] / b[k]:.1f}x |\n" for k, n in names.items())
     return f"""## Speed
 Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark scenes on a 16-thread desktop CPU, from `scripts/bench_speed.py` (`results/speed.json`; the "before" column is the same script run on commit 14edc5b, `results/speed_baseline.json`):
 
 | Stage | Before | After | Speed-up |
 |---|---|---|---|
-{rows}{gpu(a, b)}The detection chain (channelizer + detection + features) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. Results are unchanged: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
+{rows}{gpu(a, b)}The detection chain (channelizer + detection + drone decision) now processes {b['detect_chain_rtf']:.1f} s of 32 MS/s spectrum per second of compute (was {a['detect_chain_rtf']:.2f} s), so it keeps up with the live band in Python. The speed pass itself changed no results: the detection and classification metrics regenerate byte-identical, the fixed-point golden tests still pass, and the bit-width study's loss figures moved by less than 0.0002 dB (the float reference now uses a single-precision FFT, like the data).
 
 """
 
@@ -104,7 +107,7 @@ def gpu(a, b):
     if "gpu_detect" not in b:
         return "\n"
     before = a["channelize"] + a["detect"] + a["features"]
-    cpu, gpu_t = b["channelize"] + b["detect"] + b["features"], b["gpu_channelize"] + b["gpu_detect"] + b["features"]
+    cpu, gpu_t = b["channelize"] + b["detect"] + b["decide"], b["gpu_channelize"] + b["gpu_detect"] + b["decide"]
     return (f"| **Detection chain on CPU** | {before * 1e3:.0f} ms | {cpu * 1e3:.0f} ms | {before / cpu:.1f}x |\n"
             f"| **Detection chain on GPU** (RTX 4070 SUPER, copy to GPU included) | {before * 1e3:.0f} ms "
             f"| {gpu_t * 1e3:.0f} ms | {before / gpu_t:.0f}x |\n\n"
