@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (TDOA localization, simulation)
+- `sentinel.locate`: several simulated receive-only sensors locate each ExpressLRS drone (from its telemetry bursts) and its pilot's handset (from the control bursts) by time difference of arrival. Band-limited cross-correlation refined between samples, weighted Gauss-Newton solver with honest 95% ellipses, Kalman tracks, pilot/drone labelling and pairing by packet clock.
+- `scripts/run_localization.py` -> `results/localization.json` and `docs/img/locate.png`: baseline accuracy plus sweeps over clock jitter, sensor count, pilot range and blocked paths.
+- `docs/locate.html`: animated map (data from `scripts/export_locate_demo.py`), clearly marked as simulation.
+- `tests/test_locate.py`: solver exactness, sub-sample timing, timing error vs the Cramer-Rao bound, end-to-end accuracy and ellipse calibration, labelling and pairing, out-of-range and blocked-path behaviour.
+
 ### Changed (false alerts)
 - New decision stage, the packet-clock tracker (`sentinel.classify.tracked`): no false alerts in 620 s of unseen drone-free traffic, where the previous classifier (boosting + clock gate) raised 111. Costs: one weak-signal drone scene of 40 missed, and 1-drone burst recognition 73% instead of 75%; with two drones it rises from 67% to 71%.
 - Benchmark rebuilt on unseen scenes: 60 test scenes of 1 s and 300 drone-free scenes of 2 s (was 20 x 0.5 s and 40 x 0.5 s). The old 23 s of drone-free traffic had been too short to show how often the previous classifier raised false alerts.
