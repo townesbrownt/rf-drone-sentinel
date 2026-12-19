@@ -6,12 +6,9 @@ Usage: uv run python scripts/run_detection_metrics.py
 
 import json
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
+import figures
 from sentinel.bench import pmap
 from sentinel.dsp import channelize, detect
 from sentinel.metrics import match
@@ -58,15 +55,7 @@ def main():
                pd_vs_snr=pd_curves(), noise_only=false_alarms())
     with open("results/detection_metrics.json", "w") as f:
         json.dump(res, f, indent=1)
-    fig, ax = plt.subplots(figsize=(7, 4))
-    for m in MODES:
-        ax.plot(SNRS, [r["pd"] for r in res["pd_vs_snr"][m]], "o-", label=m)
-    ax.set(xlabel="Burst SNR in its own bandwidth (dB)", ylabel="Per-burst Pd",
-           title=f"ELRS burst detection, PFB + OS-CFAR "
-           f"({res['noise_only']['false_detections']} false alarms in {res['noise_only']['seconds']:.0f} s of noise)")
-    ax.grid(alpha=0.3)
-    ax.legend()
-    fig.savefig("docs/img/pd_vs_snr.png", dpi=110, bbox_inches="tight")
+    figures.pd_vs_snr(res)
     for m in MODES:
         print(m, " ".join(f"{r['snr_db']:+d}:{r['pd']:.2f}" for r in res["pd_vs_snr"][m]))
     print("noise only:", res["noise_only"])

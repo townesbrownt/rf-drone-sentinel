@@ -9,15 +9,12 @@ import json
 import pathlib
 import pickle
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import chi2
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import confusion_matrix
 
+import figures
 from sentinel.bench import FREE_S, FREE_SEEDS, pmap, SCENE_S, TEST_S, TEST_SEEDS, TRAIN_SEEDS, scene_emitters
 from sentinel.classify import CONTEXT_S, CLASSES, FEATURES, alerts, features, gated, rules, tracked, truth
 from sentinel.dsp import channelize, detect
@@ -118,16 +115,7 @@ def main():
                test_labels=sum(len(sc["labels"]) for sc in test), rules=res_rules, gbm=res_gbm, gated=res_gated, tracked=res_tracked)
     with open("results/classification_metrics.json", "w") as f:
         json.dump(res, f, indent=1)
-    fig, ax = plt.subplots(figsize=(6.5, 5.5))
-    norm = cm / np.maximum(cm.sum(axis=1, keepdims=True), 1)
-    ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
-    for i in range(len(CLASSES)):
-        for j in range(len(CLASSES)):
-            ax.text(j, i, cm[i, j], ha="center", va="center", fontsize=8, color="white" if norm[i, j] > 0.5 else "black")
-    ax.set(xticks=range(len(CLASSES)), yticks=range(len(CLASSES)), xticklabels=CLASSES, yticklabels=CLASSES,
-           xlabel="Predicted", ylabel="True (overlapping label)",
-           title=f"Gradient boosting, per detection ({len(test)} test scenes)")
-    fig.savefig("docs/img/confusion.png", dpi=110, bbox_inches="tight")
+    figures.confusion(cm, CLASSES, len(test))
     print(json.dumps({k: v for k, v in res.items() if k not in ("features", "classes")}, indent=1)
           .replace("\n", "\n"))
 
