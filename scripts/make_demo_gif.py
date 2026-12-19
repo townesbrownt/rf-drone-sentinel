@@ -2,8 +2,11 @@
 
 Uses the installed Edge (no browser download):
     uv run python scripts/health.py -- uv run --with playwright python scripts/make_demo_gif.py
+or any Chrome/Chromium binary, e.g. on Linux or in CI:
+    uv run --with playwright python scripts/make_demo_gif.py --browser /usr/bin/google-chrome
 """
 
+import argparse
 import functools
 import io
 import threading
@@ -14,7 +17,8 @@ from playwright.sync_api import sync_playwright
 
 FPS, SLOWDOWN, SCENE_S = 8, 20, 0.6  # 12 s of GIF showing the first 600 ms at 1/20 speed
 WIDTH, COLORS = 840, 64
-KEY = [(255, 90, 60), (63, 185, 80), (125, 138, 160), (79, 209, 197)]  # page colours that carry meaning
+# Page colours that carry meaning (scripts/theme.py SCREEN): drone copper, clear/teal, text cream, muted text.
+KEY = [(208, 122, 69), (111, 183, 167), (245, 237, 228), (184, 168, 152)]
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -23,14 +27,20 @@ class Quiet(SimpleHTTPRequestHandler):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--browser", help="path to a Chrome/Chromium binary (default: installed Microsoft Edge)")
+    args = ap.parse_args()
     srv = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory="docs"))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     frames = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="msedge")
-        page = browser.new_page(viewport=dict(width=1120, height=900))
+        browser = (pw.chromium.launch(executable_path=args.browser) if args.browser
+                   else pw.chromium.launch(channel="msedge"))
+        page = browser.new_page(viewport=dict(width=1120, height=1200))
+        page.add_init_script("window.SENTINEL_CAPTURE = true")  # page skips wall-clock motion; frames stay exact
         page.goto(f"http://127.0.0.1:{srv.server_port}/index.html")
         page.wait_for_function("document.getElementById('tNow').textContent !== '0 ms'")  # data loaded, animation running
+        page.evaluate("document.fonts.ready")
         page.add_style_tag(content=".controls { display: none !important; }")
         page.evaluate("document.getElementById('scrub').step = 'any'")
         for n in range(int(SCENE_S * SLOWDOWN * FPS)):
