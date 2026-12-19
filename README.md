@@ -103,6 +103,46 @@ The detection chain (channelizer + detection + drone decision) now processes 2.9
 
 <!-- results:end -->
 
+## Locating drones and pilots (TDOA, simulation)
+**Everything in this section is simulated**: sensor sites, radios, propagation, receiver noise and clock errors. No real captures.
+
+Several receive-only sensors at known places hear the same ExpressLRS burst a few microseconds apart. Cross-correlating their snippets gives the time differences of arrival (TDOA); each difference puts the transmitter on a hyperbola, and the hyperbolas cross at the transmitter. One link gives away two places: the pilot's handset sends almost every packet, and the drone answers in the telemetry slots. Telemetry always lands on its own handset's packet clock, which pairs each drone with its pilot. Code: `sentinel.locate`; **[animated map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html)**.
+
+![Simulated TDOA map: five sensors, two pilots located to a few metres, two drone tracks](docs/img/locate.png)
+
+From `scripts/run_localization.py` (`results/localization.json`, fixed seeds). Baseline: 5 sensors on masts 15-60 m high around a ring of about 1.5 km radius, GPS-grade clocks (20 ns rms jitter, 5 ns residual bias), 100 mW handsets, two links for 20 s, and only the 72% of bursts the packet-clock tracker recognises:
+
+| | Link 1 (ELRS 200 Hz) | Link 2 (ELRS 100 Hz) |
+|---|---|---|
+| Pilot, single-burst fixes: median / 90th percentile error | 5.1 / 10.0 m (2869 fixes) | 7.7 / 65.6 m (1381 fixes) |
+| Pilot, tracked estimate after 20 s | 1.3 m | 1.8 m |
+| Drone, single-burst fixes: median / 90th percentile | 6.5 / 19.7 m (46 fixes) | 7.1 / 39.1 m (46 fixes) |
+| Drone, tracked: median error | 4.3 m | 3.9 m |
+| Fixes inside their own 95% ellipse | 97% / 96% (pilot / drone) | 97% / 98% |
+| Labelled pilot vs drone and paired correctly | yes | yes |
+
+Link 2's pilot stands near the edge, where sensors on the far side drop out and the geometry stretches the error along one axis; the solver's ellipses grow to match, so the tracker weights those fixes down.
+
+What drives the error (one 200 Hz link, 4 s; the drone figures rest on 12 fixes each):
+
+| Sensor clock jitter (rms) | 0 ns | 10 ns | 20 ns | 50 ns | 100 ns |
+|---|---|---|---|---|---|
+| Pilot median error | 1.1 m | 2.6 m | 5.3 m | 13.6 m | 28.0 m |
+
+| Sensors | 4 | 5 | 6 | 8 |
+|---|---|---|---|---|
+| Pilot median error | 6.3 m | 5.3 m | 4.6 m | 3.9 m |
+
+| Pilot distance from the ring's centre | 0 | 1 km | 2 km | 2.5 km | 3 km |
+|---|---|---|---|---|---|
+| Pilot median error | 4.9 m | 6.0 m | 22.2 m | 36.4 m | not located (heard by fewer than 4 sensors) |
+
+| Blocked direct paths (mean extra delay per sensor) | none | 30 ns | 100 ns |
+|---|---|---|---|
+| Pilot median error | 5.3 m | 19.8 m | 61.1 m |
+
+Limits: clock sync and blocked paths dominate, as the tables show. Real multipath is worse than this simple late-arrival model, and a standing pilot's error from it is a bias that averaging does not remove. Sensor positions are assumed exact. Masts 15-60 m high cannot measure altitude, so only horizontal position is reported. A drone with telemetry turned off sends nothing to locate on this link (its video transmitter would be another emitter, not modelled). Bursts are simulated per sensor at 2 MS/s around the burst; a real sensor would cut the snippet from its channelizer bins and send it to a central node.
+
 ## Quick start
 ```
 uv sync
@@ -115,4 +155,6 @@ uv run python scripts/run_classification.py
 uv run python scripts/run_bitwidth_study.py
 uv run python scripts/bench_speed.py --json results/speed.json
 uv run python scripts/update_readme_results.py
+uv run python scripts/run_localization.py      # TDOA map and tables, about 2.5 minutes
+uv run python scripts/export_locate_demo.py    # data for docs/locate.html, about 1.5 minutes
 ```
