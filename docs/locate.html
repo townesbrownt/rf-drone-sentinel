@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rf-drone-sentinel: locating drones and pilots (simulation)</title>
+<style>
+  :root { --bg: #0d1014; --panel: #161b22; --line: #2a313b; --text: #e6e9ee; --muted: #9aa4b2;
+          --l0: #ff6b4a; --l1: #4aa8ff; --truth: #4fd1c5; --sensor: #e6e9ee; --warn: #f2c94c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .badge { display: inline-block; background: var(--warn); color: #111; font-weight: 700; font-size: 12px;
+           letter-spacing: 0.08em; padding: 2px 8px; border-radius: 4px; vertical-align: 4px; margin-left: 8px; }
+  .lede { color: var(--muted); margin: 0 0 20px; max-width: 860px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .scope { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: #0a0d11; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 14px; }
+  button, select { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+                   padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--truth); outline-offset: 2px; }
+  label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  input[type=range] { width: 170px; }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 6px; }
+  .k { color: var(--muted); font-size: 13px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .legend div { font-size: 13px; padding: 2px 0; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 22px; max-width: 900px; }
+  a { color: var(--truth); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Locating drones and their pilots <span class="badge">SIMULATION</span></h1>
+  <p class="lede">Five receive-only sensors hear the same ExpressLRS bursts at slightly different times. Each time difference puts the
+    transmitter on a hyperbola, and the hyperbolas cross at the transmitter. The pilot's handset sends almost every packet; the drone
+    answers in the telemetry slots, so the same link gives away both. Everything on this page is simulated: sensors, radios,
+    propagation, noise and clock errors. 20 s, two links.</p>
+
+  <div class="stage">
+    <section class="scope" aria-label="Map">
+      <canvas id="map" width="900" height="900" role="img"
+              aria-label="Map of five sensors, two pilots and two drones, with estimated positions and uncertainty ellipses"></canvas>
+      <div class="controls">
+        <button id="play" type="button">Pause</button>
+        <label>Speed
+          <select id="speed"><option value="0.25">1/4x</option><option value="1" selected>1x</option><option value="3">3x</option></select></label>
+        <label><input id="truth" type="checkbox" checked> True positions</label>
+        <label><input id="hyp" type="checkbox" checked> Hyperbolas</label>
+        <label><input id="raw" type="checkbox" checked> Single-burst fixes</label>
+        <label>Time <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scenario time"></label>
+        <span id="clock" class="k"></span>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="card legend">
+        <h2>Legend</h2>
+        <div><span class="sw" style="background:var(--sensor)"></span>Sensor (receive only), mast height in m</div>
+        <div><span class="sw" style="background:var(--l0)"></span>Link 1 (ELRS 200 Hz)</div>
+        <div><span class="sw" style="background:var(--l1)"></span>Link 2 (ELRS 100 Hz)</div>
+        <div>&#9711; filled: estimated pilot, 95% ellipse</div>
+        <div>&#9650; line: estimated drone track</div>
+        <div><span class="sw" style="background:var(--truth)"></span>Ground truth (simulation only)</div>
+      </div>
+      <div class="card" id="c0"></div>
+      <div class="card" id="c1"></div>
+    </aside>
+  </div>
+
+  <footer>
+    <p><b>How it works.</b> Each sensor keeps a short snippet of every burst it detects. The snippets are cross-correlated against the
+      strongest sensor's, the peak is refined to a fraction of a sample, and a weighted least-squares solver finds the position. A
+      Kalman filter turns fixes into tracks. Tracks are paired because a drone's telemetry always lands on its own handset's packet
+      clock, and the busier track of a pair is the pilot. Code: <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/src/sentinel/locate.py">locate.py</a>;
+      measured accuracy: <a href="https://github.com/townesbrownt/rf-drone-sentinel#locating-drones-and-pilots-tdoa-simulation">README</a>.</p>
+    <p><b>Limits.</b> Simulated, best case: no multipath in this run, GPS-grade sensor clocks (20 ns jitter), exactly known sensor
+      positions. Ground sensors cannot measure altitude well, so only the horizontal position is shown. A drone with telemetry turned
+      off sends nothing to locate on this link. Nothing here transmits or decodes a packet.</p>
+    <p><a href="index.html">Back to the band detector demo</a></p>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const cv = $("map"), ctx = cv.getContext("2d");
+const COL = ["#ff6b4a", "#4aa8ff"], TRUTH = "#4fd1c5";
+const EXT = 1650;  // metres from centre to edge
+const W = cv.width, H = cv.height;
+const X = (e) => W / 2 + e / EXT * (W / 2), Y = (n) => H / 2 - n / EXT * (H / 2), PX = W / 2 / EXT;
+let D = null, t = 0, playing = true, last = null;
+
+function rgba(hex, a) {
+  const v = parseInt(hex.slice(1), 16);
+  return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a})`;
+}
+function lastIndexAtOrBefore(arr, time, key) {  // binary search on sorted times
+  let lo = 0, hi = arr.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= time) { ans = m; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+function ell(e, n, a, b, ang, fill, stroke) {
+  ctx.save(); ctx.translate(X(e), Y(n)); ctx.rotate(-ang);
+  ctx.beginPath(); ctx.ellipse(0, 0, Math.max(a * PX, 1.5), Math.max(b * PX, 1.5), 0, 0, 2 * Math.PI);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+  ctx.restore();
+}
+function truthAt(link, time) {
+  const k = Math.min(link.drone.length - 2, Math.floor(time / 0.1)), f = time / 0.1 - k;
+  const p = link.drone[k], q = link.drone[k + 1];
+  return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+}
+
+function drawBase() {
+  ctx.fillStyle = "#0a0d11"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#1c232c"; ctx.lineWidth = 1; ctx.fillStyle = "#56606d"; ctx.font = "12px system-ui";
+  for (let v = -1500; v <= 1500; v += 500) {
+    ctx.beginPath(); ctx.moveTo(X(v), 0); ctx.lineTo(X(v), H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke();
+    if (v) { ctx.fillText(`${v} m`, X(v) + 4, H - 8); ctx.fillText(`${v} m`, 6, Y(v) - 4); }
+  }
+  ctx.fillStyle = "#e6e9ee"; ctx.font = "13px system-ui";
+  for (const s of D.sensors) {
+    const x = X(s.e), y = Y(s.n);
+    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath(); ctx.fill();
+    ctx.fillText(`${s.name} (${s.h} m)`, x + 11, y + 4);
+  }
+  ctx.fillStyle = "rgba(242,201,76,0.9)"; ctx.font = "bold 13px system-ui"; ctx.fillText("SIMULATION", 12, 22);
+}
+
+function draw() {
+  drawBase();
+  const F = D.fixes;  // [t, e, n, a95, b95, angle, link, is_drone]
+  const iNow = lastIndexAtOrBefore(F, t, (f) => f[0]);
+  if ($("hyp").checked) {  // hyperbolas of the newest drone fix of each link, fading over 1.5 s
+    for (let L = 0; L < 2; L++) {
+      for (let i = iNow; i >= 0 && t - F[i][0] < 1.5; i--) {
+        if (F[i][6] !== L || !F[i][7]) continue;
+        ctx.strokeStyle = rgba(COL[L], 0.55 * (1 - (t - F[i][0]) / 1.5)); ctx.lineWidth = 1.2;
+        for (const seg of D.hyperbolas[i] || []) {
+          ctx.beginPath(); seg.forEach(([e, n], k) => (k ? ctx.lineTo(X(e), Y(n)) : ctx.moveTo(X(e), Y(n)))); ctx.stroke();
+        }
+        break;
+      }
+    }
+  }
+  if ($("raw").checked) {
+    for (let i = iNow; i >= 0 && t - F[i][0] < 3; i--) {
+      const f = F[i], age = t - f[0];
+      if (!f[7] && age > 0.4) continue;  // pilot fixes come every few ms: show only the last 0.4 s
+      ctx.fillStyle = rgba(COL[f[6]], f[7] ? 0.8 * (1 - age / 3) : 0.35);
+      ctx.beginPath(); ctx.arc(X(f[1]), Y(f[2]), f[7] ? 3 : 1.6, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  if ($("truth").checked) {
+    ctx.strokeStyle = TRUTH; ctx.fillStyle = TRUTH; ctx.lineWidth = 1;
+    for (const L of D.links) {
+      ctx.setLineDash([4, 4]); ctx.beginPath();
+      L.drone.forEach(([e, n], k) => (k ? ctx.lineTo(X(e), Y(n)) : ctx.moveTo(X(e), Y(n)))); ctx.stroke(); ctx.setLineDash([]);
+      const [e, n] = truthAt(L, t);
+      ctx.beginPath(); ctx.arc(X(e), Y(n), 4, 0, 2 * Math.PI); ctx.stroke();
+      const [pe, pn] = L.pilot; ctx.beginPath(); ctx.arc(X(pe), Y(pn), 4, 0, 2 * Math.PI); ctx.stroke();
+    }
+  }
+  const est = [{}, {}];
+  for (const tr of D.tracks) {
+    const k = lastIndexAtOrBefore(tr.hist, t, (h) => h[0]);
+    if (k < 0) continue;
+    const h = tr.hist[k], c = COL[tr.link];
+    est[tr.link][tr.role] = { h, tr, k };
+    if (tr.role === "pilot") {
+      ell(h[1], h[2], h[3], h[4], h[5], rgba(c, 0.28), c);
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X(h[1]), Y(h[2]), 3, 0, 2 * Math.PI); ctx.fill();
+    } else {
+      ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
+      for (let j = Math.max(0, k - 60); j <= k; j++) {
+        const [, e, n] = tr.hist[j]; j > Math.max(0, k - 60) ? ctx.lineTo(X(e), Y(n)) : ctx.moveTo(X(e), Y(n));
+      }
+      ctx.stroke();
+      ell(h[1], h[2], h[3], h[4], h[5], rgba(c, 0.18), null);
+      const x = X(h[1]), y = Y(h[2]); ctx.fillStyle = c;
+      ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill();
+    }
+  }
+  for (let L = 0; L < 2; L++) panel(L, est[L]);
+  $("clock").textContent = `t = ${t.toFixed(1)} s`;
+  $("scrub").value = Math.round(t / D.duration_s * 1000);
+}
+
+function panel(L, est) {
+  const link = D.links[L], out = [`<h2 style="color:${COL[L]}">Link ${L + 1}: ELRS ${link.mode.replace("lora", "")} Hz</h2>`];
+  const row = (k, v) => out.push(`<div class="row"><span class="k">${k}</span><span>${v}</span></div>`);
+  if (est.pilot) {
+    const h = est.pilot.h, err = Math.hypot(h[1] - link.pilot[0], h[2] - link.pilot[1]);
+    row("Pilot", `${h[1].toFixed(0)} E, ${h[2].toFixed(0)} N`);
+    row("Pilot 95% radius", `${h[3].toFixed(1)} m`);
+    row("Pilot error (truth)", `${err.toFixed(1)} m`);
+  } else row("Pilot", "waiting for fixes");
+  if (est.drone) {
+    const { h, tr, k } = est.drone, [te, tn] = truthAt(link, h[0]);  // truth at the moment of the last fix
+    const j = Math.max(0, k - 6), g = tr.hist[j], dt = h[0] - g[0];
+    const v = dt > 0 ? Math.hypot(h[1] - g[1], h[2] - g[2]) / dt : 0;
+    row("Drone", `${h[1].toFixed(0)} E, ${h[2].toFixed(0)} N`);
+    row("Drone speed (est.)", dt > 0 ? `${v.toFixed(0)} m/s` : "-");
+    row("Drone error (truth)", `${Math.hypot(h[1] - te, h[2] - tn).toFixed(1)} m`);
+    if (est.pilot) row("Drone to pilot", `${Math.hypot(h[1] - est.pilot.h[1], h[2] - est.pilot.h[2]).toFixed(0)} m`);
+  } else row("Drone", "waiting for telemetry");
+  row("True drone", `alt ${link.alt_m} m, ${link.speed_mps} m/s`);
+  $(`c${L}`).innerHTML = out.join("");
+}
+
+function frame(now) {
+  if (last !== null && playing) {
+    t += (now - last) / 1000 * parseFloat($("speed").value);
+    if (t > D.duration_s) t = 0;
+  }
+  last = now; draw(); requestAnimationFrame(frame);
+}
+$("play").addEventListener("click", () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; });
+$("scrub").addEventListener("input", (e) => { t = e.target.value / 1000 * D.duration_s; });
+const q = new URLSearchParams(location.search);  // ?t=12 starts at 12 s; &paused stops there
+fetch("demo/locate.json").then((r) => r.json()).then((d) => {
+  D = d;
+  if (q.has("t")) t = Math.min(D.duration_s, Math.max(0, parseFloat(q.get("t")) || 0));
+  if (q.has("paused")) { playing = false; $("play").textContent = "Play"; }
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>

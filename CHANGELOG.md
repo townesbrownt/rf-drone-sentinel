@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (TDOA localization, simulation)
+- `sentinel.locate`: several simulated receive-only sensors locate each ExpressLRS drone (from its telemetry bursts) and its pilot's handset (from the control bursts) by time difference of arrival. Band-limited cross-correlation refined between samples, weighted Gauss-Newton solver with honest 95% ellipses, Kalman tracks, pilot/drone labelling and pairing by packet clock.
+- `scripts/run_localization.py` -> `results/localization.json` and `docs/img/locate.png`: baseline accuracy plus sweeps over clock jitter, sensor count, pilot range and blocked paths.
+- `docs/locate.html`: animated map (data from `scripts/export_locate_demo.py`), clearly marked as simulation.
+- `tests/test_locate.py`: solver exactness, sub-sample timing, timing error vs the Cramer-Rao bound, end-to-end accuracy and ellipse calibration, labelling and pairing, out-of-range and blocked-path behaviour.
+
 ### Changed (visual revamp: "bench instrument" theme)
 - One theme for everything (`scripts/theme.py`, Copper palette): demo page restyled as an instrument screen with IBM Plex type, graticule, copper drone boxes that snap on, a blinking alert lamp and anime.js entrance motion (vendored, MIT); README figures redrawn as manual-page figures; demo GIF re-recorded; demo waterfall recoloured from magma to a teal ramp. No result changed.
 - Plotting moved into `scripts/figures.py`; `scripts/make_figures.py` redraws all figures from `results/*.json` without re-running anything (`tests/test_figures.py`).
