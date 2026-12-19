@@ -18,6 +18,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ### Added (social clip)
 - `video/`: Remotion project for a 21 s 1080p clip (title, demo waterfall, three measured results, repo link).
 
+### Added (FPGA detector, field conditions)
+- `rtl/drone_detector.sv`: the whole detector in SystemVerilog, samples in and drone alert out, bit-exact with the new integer model `sentinel.detect_fx`. Fits an Artix-7 XC7A35T (38% of LUTs) and meets 100 MHz there; misses 250 MHz on Kria K26 by 0.03 ns.
+- `bench.field_scene` and `sim.Multipath`, `sim.LoRaWanGateway`: clock error, jitter, lost packets, fading, multipath, strong interferers and an ELRS-like LoRaWAN gateway.
+- `scripts/run_detector.py` -> `results/detector_metrics.json`: final test on new scenes, clean and harsh. Harsh: 39 of 40 drone scenes caught, no false alerts in 620 s, 76% / 71% of bursts recognised with 1 / 2 drones (software detector: 66% / 60%).
+- Steady signals are masked so a drone packet on top of one is still recognised.
+
 ### Changed (false alerts)
 - New decision stage, the packet-clock tracker (`sentinel.classify.tracked`): no false alerts in 620 s of unseen drone-free traffic, where the previous classifier (boosting + clock gate) raised 111. Costs: one weak-signal drone scene of 40 missed, and 1-drone burst recognition 73% instead of 75%; with two drones it rises from 67% to 71%.
 - Benchmark rebuilt on unseen scenes: 60 test scenes of 1 s and 300 drone-free scenes of 2 s (was 20 x 0.5 s and 40 x 0.5 s). The old 23 s of drone-free traffic had been too short to show how often the previous classifier raised false alerts.

@@ -48,7 +48,32 @@ Per-class confusion for the learned model (per detection):
 
 ![Confusion matrix](docs/img/confusion.png)
 
-{fixed_point()}"""
+{detector()}{fixed_point()}"""
+
+
+def detector():
+    r = json.load(open("results/detector_metrics.json"))
+    pct = lambda v: f"{100 * v:.0f}%"  # noqa: E731
+    cols = [r[c][k] for c in ("clean", "field") for k in ("software", "fpga")]
+    line = lambda label, fn: f"| {label} | " + " | ".join(fn(m) for m in cols) + " |\n"  # noqa: E731
+    f, s = r["field"]["fpga"], r["field"]["software"]
+    rows = (line("ELRS bursts recognised, 1 drone", lambda m: pct(m["burst_recall_1_drone"]))
+            + line("ELRS bursts recognised, 2 drones at once", lambda m: pct(m["burst_recall_2_drone"]))
+            + line('"Drone" calls that match a real drone packet', lambda m: f"{100 * m['precision']:.1f}%")
+            + line("Drone scenes with a correct alert", lambda m: f"{m['drone_scenes_alerted']}/{m['drone_scenes']}")
+            + line("Median / max time to first correct alert", lambda m: f"{m['ttfd_ms_median']:.0f} / {m['ttfd_ms_max']:.0f} ms")
+            + line("False alerts / drone-free seconds", lambda m: f"{m['false_alert_episodes']} / {m['drone_free_seconds']:.0f}"))
+    return f"""## FPGA detector: samples in, drone alert out
+`rtl/drone_detector.sv` puts the whole receive chain on one chip: channelizer, power averaging, median CFAR, burst extraction, packet-clock tracker and link alert. It is bit-exact with the integer model `sentinel.detect_fx`, which is what the numbers below score (`scripts/run_detector.py`, {r['test_scenes']} new scenes of {r['scene_s']:g} s plus {r['free_scenes']} harsh drone-free scenes of {r['free_s']:g} s, none used for tuning).
+
+"Harsh" adds clock error up to 50 ppm, packet jitter, 10% lost packets, Rician fading and multipath, other emitters up to 40 dB above the noise, and a LoRaWAN gateway that uses the same bandwidth and channel spacing as ExpressLRS. Sources and assumptions: [docs/verified-specs.md](docs/verified-specs.md), section 5.
+
+| | Software, clean | **FPGA, clean** | Software, harsh | **FPGA, harsh** |
+|---|---|---|---|---|
+{rows}
+With {f['false_alert_episodes']} false alerts in {f['drone_free_seconds']:.0f} s of harsh drone-free traffic, the FPGA detector's rate is below {math.ceil(f['false_alerts_per_hour_95ub'])} per hour with 95% confidence for this simulated mix. It is still simulation: no real captures have been tested.
+
+"""
 
 
 def fixed_point():
@@ -69,8 +94,9 @@ def fixed_point():
 
 def rtl():
     synth = json.load(open("results/synth.json"))
+    names = dict(pfb_channelizer="Channelizer", drone_detector="**Whole detector**")
     rows = "".join(
-        f"| {r['name']} | {r['luts']:.0f} ({100 * r['luts'] / r['luts_available']:.1f}%) "
+        f"| {names[r['top']]} | {r['name']} | {r['luts']:.0f} ({100 * r['luts'] / r['luts_available']:.1f}%) "
         f"| {r['registers']:.0f} | {r['dsps']:.0f} ({100 * r['dsps'] / r['dsps_available']:.0f}%) "
         f"| {r['bram_tiles']:g} | {1000 / r['period_ns']:.0f} MHz | {r['fmax_mhz']:.0f} MHz |\n"
         for r in synth)
@@ -79,10 +105,10 @@ def rtl():
 
 Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado {synth[0]['vivado']}), collected by `scripts/collect_synth.py`:
 
-| Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
-|---|---|---|---|---|---|---|
+| Design | Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
+|---|---|---|---|---|---|---|---|
 {rows}
-One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
+One sample per clock means either Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
 
 """
 

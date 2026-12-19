@@ -1,6 +1,6 @@
-"""Collect Vivado utilization and Fmax from build/vivado/<part>/ into results/synth.json.
+"""Collect Vivado utilization and Fmax from build/vivado/<top>/<part>/ into results/synth.json.
 
-Run scripts/vivado_synth.tcl for each part first (see its header), then:
+Run scripts/vivado_synth.tcl for each top level and part first (see its header), then:
     uv run python scripts/collect_synth.py
 """
 
@@ -12,10 +12,10 @@ PARTS = {"xc7a35tcpg236-1": "Artix-7 XC7A35T (-1)", "xck26-sfvc784-2LV-c": "Kria
 ROWS = {"luts": r"(?:Slice|CLB) LUTs", "registers": r"(?:Slice|CLB) Registers", "dsps": r"DSPs", "bram_tiles": r"Block RAM Tile"}
 
 
-def collect(part):
-    d = Path("build/vivado") / part
+def collect(top, part):
+    d = Path("build/vivado") / top / part
     util = (d / "utilization.rpt").read_text()
-    out = {"part": part, "name": PARTS[part]}
+    out = {"top": top, "part": part, "name": PARTS[part]}
     for key, label in ROWS.items():
         m = re.search(rf"^\|\s*{label}\s*\|\s*([\d.]+)\s*\|(?:[^|]*\|){{2}}\s*(\d+)\s*\|", util, re.M)
         assert m, f"{label} row not found in {d / 'utilization.rpt'}"
@@ -28,7 +28,7 @@ def collect(part):
 
 
 def main():
-    res = [collect(p) for p in PARTS]
+    res = [collect(t, p) for t in ("pfb_channelizer", "drone_detector") for p in PARTS]
     Path("results/synth.json").write_text(json.dumps(res, indent=2) + "\n")
     for r in res:
         print(r)

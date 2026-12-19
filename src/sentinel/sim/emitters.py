@@ -71,6 +71,9 @@ class ElrsLink:
     rx_snr_db: float | None = None  # telemetry from the drone; default 6 dB below TX
     cfo_hz: float = 0.0
     seed: int = 0  # stands in for the binding phrase
+    clock_ppm: float = 0.0  # packet clock error seen by the receiver (transmitter plus receiver crystal)
+    jitter_s: float = 0.0  # RMS error of each packet's start time
+    loss: float = 0.0  # fraction of packets never heard (blocked, or not sent)
 
     def hop_sequence(self):
         """240 hops: 6 blocks of 40, each a permutation with the sync channel first (FHSS.cpp).
@@ -91,7 +94,11 @@ class ElrsLink:
             wave, bw = _fsk(int(m["toa"] * 300e3), 300e3, 100e3, bt=0.5), 500e3  # Carson: 2*100k + 300k
         out, t0 = [], rng.uniform(0, m["interval"])
         for i in range(int((duration_s - t0) / m["interval"]) + 1):
-            t = t0 + i * m["interval"]
+            t = t0 + i * m["interval"] * (1 + self.clock_ppm * 1e-6)
+            if self.jitter_s:
+                t = max(0.0, t + rng.normal(0, self.jitter_s))
+            if self.loss and rng.random() < self.loss:
+                continue
             ch = int(seq[(i // m["hop"]) % len(seq)])
             tlm = i % m["tlm"] == m["tlm"] - 1
             f = ELRS_F0 + ch * ELRS_STEP + self.cfo_hz
@@ -118,6 +125,28 @@ class LoRaWanNode:
             toa = (8 + 4.25 + int(rng.integers(20, max_payload + 1))) * sym_s
             out.append((Burst(self.name, "lorawan", 902.3e6 + 0.2e6 * ch + self.cfo_hz, t, t + toa,
                               self.snr_db, 125e3, ch), _lora(sf, 125e3, toa)))
+        return out
+
+
+@dataclass
+class LoRaWanGateway:
+    """US915 downlinks: 500 kHz LoRa on 923.3 + 0.6k MHz, the same width and channel spacing as ExpressLRS.
+
+    Random times; SF and length ranges are assumptions. The hardest legitimate look-alike in the band.
+    """
+
+    name: str = "gateway0"
+    snr_db: float = 10.0
+    mean_interval_s: float = 0.1
+    cfo_hz: float = 0.0
+
+    def bursts(self, duration_s, rng):
+        out = []
+        for t in _poisson_times(duration_s, self.mean_interval_s, rng):
+            ch, sf = int(rng.integers(8)), int(rng.integers(7, 11))
+            toa = (8 + 4.25 + int(rng.integers(13, 41))) * 2**sf / 500e3
+            out.append((Burst(self.name, "lorawan", 923.3e6 + 0.6e6 * ch + self.cfo_hz, t, t + toa,
+                              self.snr_db, 500e3, ch), _lora(sf, 500e3, toa)))
         return out
 
 

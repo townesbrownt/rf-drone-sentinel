@@ -1,22 +1,23 @@
-# Synthesize and implement the PFB channelizer and write utilization and
-# timing reports to build/vivado/<part>/.
+# Synthesize and implement a top level (default: the PFB channelizer) and write
+# utilization and timing reports to build/vivado/<top>/<part>/.
 #
 #   vivado -mode batch -source scripts/vivado_synth.tcl                       (Artix-7)
 #   vivado -mode batch -source scripts/vivado_synth.tcl -tclargs xck26-sfvc784-2LV-c  (Kria K26)
 #
 # Out-of-context run: no pin constraints needed. Clock target 100 MHz (10 ns),
 # override with a second argument, e.g. -tclargs xck26-sfvc784-2LV-c 4.0
+# Third argument: top level, e.g. -tclargs xc7a35tcpg236-1 10.0 drone_detector
 
 set part   [expr {[llength $argv] > 0 ? [lindex $argv 0] : "xc7a35tcpg236-1"}]
 set period [expr {[llength $argv] > 1 ? [lindex $argv 1] : 10.0}]
-set out    build/vivado/$part
+set top    [expr {[llength $argv] > 2 ? [lindex $argv 2] : "pfb_channelizer"}]
+set out    build/vivado/$top/$part
 file mkdir $out
 
 # $readmemh paths must be absolute: Vivado resolves relative ones from its run folder.
 set mem [file normalize rtl/mem]
 
-read_verilog -sv [list rtl/round_sat.sv rtl/pfb_fir.sv rtl/r2sdf_stage.sv \
-                       rtl/bitrev_reorder.sv rtl/pfb_channelizer.sv]
+read_verilog -sv [concat rtl/detector_pkg.sv [lsearch -all -inline -not [glob rtl/*.sv] *_pkg.sv]]
 
 # Clock constraint read before synthesis so synthesis is timing-driven too
 set fh [open $out/clock.xdc w]
@@ -24,7 +25,7 @@ puts $fh "create_clock -name clk -period $period \[get_ports clk\]"
 close $fh
 read_xdc -mode out_of_context $out/clock.xdc
 
-synth_design -top pfb_channelizer -part $part -mode out_of_context \
+synth_design -top $top -part $part -mode out_of_context \
              -generic "MEM_DIR=\"$mem\""
 report_utilization -file $out/utilization_synth.rpt
 

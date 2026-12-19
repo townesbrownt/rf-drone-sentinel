@@ -85,6 +85,12 @@ LoRa BW 500 kHz means 20 dB bandwidth >= 250 kHz, so 15.247 requires >= 25 chann
 - 20 dB BW < 250 kHz: >= 50 channels, <= 0.4 s per 20 s. 20 dB BW >= 250 kHz: >= 25 channels, <= 0.4 s per 10 s. Max 20 dB BW 500 kHz.
 - Power: 1 W with >= 50 channels, 0.25 W with 25-49.
 
+## 5. Field conditions (for `sentinel.bench.field_scene`)
+- **Air-to-ground fading (verified):** measured Rician K-factor in L-band (about 970 MHz, just above our band) is 12 dB near-urban and 14 dB suburban ([Matolak and Sun, Part III](https://scholarcommons.sc.edu/elct_facpub/317)), and 12.8 dB over hills ([Part II](https://scholarcommons.sc.edu/elct_facpub/320)). Scenes draw K from 0 to 14 dB, so most are harsher than those averages.
+- **Delay spread (partly verified):** the same study reports 10-60 ns average RMS at C-band with a maximum near 4 us; the L-band figures were not found. Scenes draw a mean path delay from 10 to 500 ns.
+- **Clock error (partly verified):** ExpressLRS documentation says links tolerate up to 50 ppm relative crystal error, with typical crystals near 10 ppm ([ExpressLRS](https://www.expresslrs.org/hardware/crystal-frequency-error), written for its 2.4 GHz parts). Scenes draw up to +/-50 ppm.
+- **Assumptions, no source:** 20 us RMS packet jitter, 10 % missing packets, Doppler 5-60 Hz (60 Hz is 20 m/s at 915 MHz), other emitters up to 40 dB above the noise, and a LoRaWAN gateway sending a 500 kHz downlink every 100 ms on average.
+
 ## Open items
 1. Crossfire channel plan and modulation (FCC filing).
 2. LoRaWAN US915 500 kHz uplink plan against RP002.

@@ -1,12 +1,12 @@
 # rf-drone-sentinel
 
-Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs the front end on an FPGA: a fixed-point polyphase channelizer verified bit-exact against a Python model.
+Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs as a complete FPGA design, radio samples in and drone alert out, verified bit-exact against a Python model in simulation.
 
 [![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
 
 *Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
 
-> Status: simulation pipeline, fixed-point model, FPGA channelizer and demo page working (milestones M1-M5). **[Live demo](https://townesbrownt.github.io/rf-drone-sentinel/)**. Every number here comes from a script in this repo that anyone can re-run.
+> Status: simulation pipeline, fixed-point model, complete FPGA detector (simulated and synthesized, not yet run on a board) and demo page working. **[Live demo](https://townesbrownt.github.io/rf-drone-sentinel/)**. Every number here comes from a script in this repo that anyone can re-run.
 
 ## Scope
 - Detection and characterization only. Nothing here transmits, jams, or decodes control payloads.
@@ -19,7 +19,7 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 3. CFAR energy detection and burst extraction
 4. Hop-pattern features and classifier
 5. Metrics: Pd vs SNR, false alarms per hour, confusion matrix
-6. SystemVerilog channelizer, cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
+6. SystemVerilog detector (channelizer, CFAR, burst extraction, packet-clock tracker), cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
 
 See [docs/BRIEF.md](docs/BRIEF.md) for the full brief and milestones, [docs/design-log.md](docs/design-log.md) for design decisions, and [CHANGELOG.md](CHANGELOG.md) for history.
 
@@ -64,6 +64,22 @@ Per-class confusion for the learned model (per detection):
 
 ![Confusion matrix](docs/img/confusion.png)
 
+## FPGA detector: samples in, drone alert out
+`rtl/drone_detector.sv` puts the whole receive chain on one chip: channelizer, power averaging, median CFAR, burst extraction, packet-clock tracker and link alert. It is bit-exact with the integer model `sentinel.detect_fx`, which is what the numbers below score (`scripts/run_detector.py`, 60 new scenes of 1 s plus 300 harsh drone-free scenes of 2 s, none used for tuning).
+
+"Harsh" adds clock error up to 50 ppm, packet jitter, 10% lost packets, Rician fading and multipath, other emitters up to 40 dB above the noise, and a LoRaWAN gateway that uses the same bandwidth and channel spacing as ExpressLRS. Sources and assumptions: [docs/verified-specs.md](docs/verified-specs.md), section 5.
+
+| | Software, clean | **FPGA, clean** | Software, harsh | **FPGA, harsh** |
+|---|---|---|---|---|
+| ELRS bursts recognised, 1 drone | 78% | 87% | 66% | 76% |
+| ELRS bursts recognised, 2 drones at once | 68% | 79% | 60% | 71% |
+| "Drone" calls that match a real drone packet | 99.8% | 99.8% | 99.7% | 99.7% |
+| Drone scenes with a correct alert | 40/40 | 40/40 | 39/40 | 39/40 |
+| Median / max time to first correct alert | 83 / 550 ms | 44 / 270 ms | 67 / 590 ms | 59 / 510 ms |
+| False alerts / drone-free seconds | 0 / 20 | 0 / 20 | 0 / 620 | 0 / 620 |
+
+With 0 false alerts in 620 s of harsh drone-free traffic, the FPGA detector's rate is below 18 per hour with 95% confidence for this simulated mix. It is still simulation: no real captures have been tested.
+
 ## Fixed-point channelizer (milestone M3)
 `sentinel.fixed` is the bit-exact integer model the FPGA must match: 12-bit ADC, 18-bit coefficients, 18-bit FIR output, 18-bit radix-2 FFT with 1/2 scaling per stage, 18-bit twiddles, convergent rounding and saturation at every stage. ADC full scale sits 48 dB above the noise RMS. From `scripts/run_bitwidth_study.py`:
 
@@ -77,12 +93,14 @@ Per-class confusion for the learned model (per detection):
 
 Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado 2026.2), collected by `scripts/collect_synth.py`:
 
-| Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
-|---|---|---|---|---|---|---|
-| Artix-7 XC7A35T (-1) | 3141 (15.1%) | 1331 | 44 (49%) | 6.5 | 100 MHz | 106 MHz |
-| Kria K26 (Zynq UltraScale+, -2LV) | 2934 (2.5%) | 1370 | 44 (4%) | 6.5 | 250 MHz | 254 MHz |
+| Design | Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
+|---|---|---|---|---|---|---|---|
+| Channelizer | Artix-7 XC7A35T (-1) | 3141 (15.1%) | 1331 | 44 (49%) | 6.5 | 100 MHz | 106 MHz |
+| Channelizer | Kria K26 (Zynq UltraScale+, -2LV) | 2934 (2.5%) | 1370 | 44 (4%) | 6.5 | 250 MHz | 254 MHz |
+| **Whole detector** | Artix-7 XC7A35T (-1) | 7845 (37.7%) | 4285 | 48 (53%) | 15.5 | 100 MHz | 104 MHz |
+| **Whole detector** | Kria K26 (Zynq UltraScale+, -2LV) | 7917 (6.8%) | 4519 | 48 (4%) | 13 | 250 MHz | 248 MHz |
 
-One sample per clock means the Artix-7 build alone covers the 32 MS/s wideband mode with about 3x margin.
+One sample per clock means either Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
 
 ## Speed
 Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark scenes on a 16-thread desktop CPU, from `scripts/bench_speed.py` (`results/speed.json`; the "before" column is the same script run on commit 14edc5b, `results/speed_baseline.json`):
@@ -148,10 +166,11 @@ Limits: clock sync and blocked paths dominate, as the tables show. Real multipat
 uv sync
 uv run pytest
 ```
-Regenerate every result (about 15 minutes, nearly all of it the long false-alert test; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
+Regenerate every result (about 75 minutes, nearly all of it the two long false-alert tests; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
 ```
 uv run python scripts/run_detection_metrics.py
 uv run python scripts/run_classification.py
+uv run python scripts/run_detector.py
 uv run python scripts/run_bitwidth_study.py
 uv run python scripts/bench_speed.py --json results/speed.json
 uv run python scripts/update_readme_results.py
