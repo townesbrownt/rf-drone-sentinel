@@ -9,12 +9,9 @@ Writes results/bitwidth.json and docs/img/bitwidth.png. Usage: uv run python scr
 import json
 from dataclasses import asdict, replace
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 
+import figures
 from sentinel.bench import scene_emitters
 from sentinel.dsp import N_CH, channel_freqs, channelize, detect
 from sentinel.fixed import FxConfig, channelize_fx, coefficients, quantize_input, to_float
@@ -94,21 +91,7 @@ def main():
     with open("results/bitwidth.json", "w") as f:
         json.dump(res, f, indent=1)
 
-    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.5))
-    for k, v in sweeps.items():
-        a.plot([r["bits"] for r in v], [max(r["loss_db"], 1e-4) for r in v], "o-", label=k)
-    a.axhline(0.1, color="gray", ls="--", lw=0.8)
-    a.set(yscale="log", xlabel="Bits (others held wide)", ylabel="SNR loss (dB)",
-          title="Channelizer SNR loss vs word width")
-    a.legend()
-    for bits, v in headroom.items():
-        b.plot([r["headroom_db"] for r in v], [max(r["loss_db"], 1e-4) for r in v], "o-", label=f"{bits}-bit ADC")
-    b.set(yscale="log", xlabel="ADC full scale above noise RMS (dB)", ylabel="SNR loss (dB)",
-          title="Weak (0 dB) drone's SNR loss next to a +60 dB drone")
-    b.legend()
-    for ax in (a, b):
-        ax.grid(alpha=0.3, which="both")
-    fig.savefig("docs/img/bitwidth.png", dpi=110, bbox_inches="tight")
+    figures.bitwidth(res)
     for k, v in sweeps.items():
         print(k, " ".join(f"{r['bits']}:{r['loss_db']:.3f}" + (f"/{r['far_rejection_db']:.0f}dB" if "far_rejection_db" in r else "")
                           for r in v))
