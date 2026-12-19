@@ -4,6 +4,14 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Changed (visual revamp: "bench instrument" theme)
+- One theme for everything (`scripts/theme.py`, Copper palette): demo page restyled as an instrument screen with IBM Plex type, graticule, copper drone boxes that snap on, a blinking alert lamp and anime.js entrance motion (vendored, MIT); README figures redrawn as manual-page figures; demo GIF re-recorded; demo waterfall recoloured from magma to a teal ramp. No result changed.
+- Plotting moved into `scripts/figures.py`; `scripts/make_figures.py` redraws all figures from `results/*.json` without re-running anything (`tests/test_figures.py`).
+- `scripts/make_demo_gif.py --browser PATH` records with any Chrome/Chromium, not only Edge.
+
+### Added (social clip)
+- `video/`: Remotion project for a 21 s 1080p clip (title, demo waterfall, three measured results, repo link).
+
 ### Changed (false alerts)
 - New decision stage, the packet-clock tracker (`sentinel.classify.tracked`): no false alerts in 620 s of unseen drone-free traffic, where the previous classifier (boosting + clock gate) raised 111. Costs: one weak-signal drone scene of 40 missed, and 1-drone burst recognition 73% instead of 75%; with two drones it rises from 67% to 71%.
 - Benchmark rebuilt on unseen scenes: 60 test scenes of 1 s and 300 drone-free scenes of 2 s (was 20 x 0.5 s and 40 x 0.5 s). The old 23 s of drone-free traffic had been too short to show how often the previous classifier raised false alerts.

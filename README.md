@@ -2,7 +2,7 @@
 
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs the front end on an FPGA: a fixed-point polyphase channelizer verified bit-exact against a Python model.
 
-[![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in orange as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
+[![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
 
 *Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
 
@@ -116,3 +116,4 @@ uv run python scripts/run_bitwidth_study.py
 uv run python scripts/bench_speed.py --json results/speed.json
 uv run python scripts/update_readme_results.py
 ```
+Every figure is drawn from the stored results in the project's one visual theme (`scripts/theme.py`); to redraw them without re-running anything: `uv run python scripts/make_figures.py`. The demo GIF is recorded from the live page by `scripts/make_demo_gif.py`.
