@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Ellipse
 
+from theme import MONO, PAPER, SERIES, caption, use_paper
 from sentinel.bench import pmap
 from sentinel.locate import (Link, Loop, Pilot, benchmark, ellipse, horizontal_errors, inside_95,
                              ring_sensors, simulate_fixes, track, track_truth)
@@ -88,16 +89,18 @@ def sweep_job(job):
 
 
 def plot(fixes, tracks, sensors, links, path):
-    fig, ax = plt.subplots(figsize=(10, 7.4), dpi=110)
+    use_paper()
+    ink = PAPER["ink"]
+    fig, ax = plt.subplots(figsize=(10, 7.4))
     S = np.array([s.pos for s in sensors])
-    ax.scatter(S[:, 0], S[:, 1], marker="^", s=90, c="k", zorder=5, label="Sensor (receive only)")
+    ax.scatter(S[:, 0], S[:, 1], marker="^", s=90, c=ink, zorder=5, label="Sensor (receive only)")
     for s in sensors:
-        ax.annotate(s.name, s.pos[:2], textcoords="offset points", xytext=(6, 6), fontsize=9)
+        ax.annotate(s.name, s.pos[:2], textcoords="offset points", xytext=(6, 6), fontsize=9, family=MONO)
     t = np.linspace(0, BASE_S, 400)
-    colors = {"elrs0": "tab:red", "elrs1": "tab:blue"}
+    colors = {"elrs0": SERIES[0], "elrs1": SERIES[4]}  # copper and blue: fixed theme order, CVD-checked on paper
     for lk in links:
         c = colors[lk.elrs.name]
-        ax.plot(*lk.drone.at(t)[:, :2].T, c=c, lw=1, alpha=0.35, ls="--")
+        ax.plot(*lk.drone.at(t)[:, :2].T, c=c, lw=1, alpha=0.45, ls="--")
         ax.scatter(*lk.pilot.pos[:2], marker="*", s=220, facecolors="none", edgecolors=c, lw=1.5, zorder=6)
     for f in fixes:
         if f.truth_role == "drone":
@@ -112,17 +115,19 @@ def plot(fixes, tracks, sensors, links, path):
             a, b, ang = ellipse(tr.P[:2, :2])
             ax.add_patch(Ellipse(tr.x[:2], 2 * a, 2 * b, angle=np.degrees(ang), fc=c, ec=c, alpha=0.3))
             ax.scatter(*tr.x[:2], marker="+", s=120, c=c, zorder=7)
-    ax.plot([], [], "k--", lw=1, alpha=0.4, label="True drone path")
-    ax.plot([], [], "k-", lw=1.8, label="Estimated drone track")
-    ax.scatter([], [], s=12, c="gray", label="Single-burst drone fix")
-    ax.scatter([], [], marker="*", s=160, facecolors="none", edgecolors="k", label="True pilot")
-    ax.scatter([], [], marker="+", s=120, c="k", label="Estimated pilot")
+    ax.plot([], [], c=ink, ls="--", lw=1, alpha=0.45, label="True drone path")
+    ax.plot([], [], c=ink, lw=1.8, label="Estimated drone track")
+    ax.scatter([], [], s=12, c=PAPER["muted"], label="Single-burst drone fix")
+    ax.scatter([], [], marker="*", s=160, facecolors="none", edgecolors=ink, label="True pilot")
+    ax.scatter([], [], marker="+", s=120, c=ink, label="Estimated pilot")
+    ax.plot([], [], c=SERIES[0], lw=4, label="Link 1")
+    ax.plot([], [], c=SERIES[4], lw=4, label="Link 2")
     ax.set_aspect("equal")
     ax.set_xlabel("East (m)")
     ax.set_ylabel("North (m)")
     ax.set_title(f"SIMULATION: TDOA fixes from {len(sensors)} sensors, two ExpressLRS links, {BASE_S:.0f} s")
-    ax.grid(alpha=0.25)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8, framealpha=0.9)
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0))
+    caption(ax, "FIG. 6  ·  SIMULATION")
     fig.tight_layout()
     fig.savefig(path)
 

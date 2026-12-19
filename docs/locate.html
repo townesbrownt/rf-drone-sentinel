@@ -4,36 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rf-drone-sentinel: locating drones and pilots (simulation)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #0d1014; --panel: #161b22; --line: #2a313b; --text: #e6e9ee; --muted: #9aa4b2;
-          --l0: #ff6b4a; --l1: #4aa8ff; --truth: #4fd1c5; --sensor: #e6e9ee; --warn: #f2c94c; }
+  /* "Bench instrument" theme (Copper palette), as docs/index.html and scripts/theme.py. The two links use the
+     scene-figure copper and blue (scripts/theme.py SCENE_KINDS), checked for colour-blind separation on --bg. */
+  :root { --bg: #14100C; --panel: #211A14; --line: #4A3C30; --text: #F5EDE4; --muted: #B8A898;
+          --l0: #E8763A; --l1: #4D8FE0; --truth: #6FB7A7; --sensor: #F5EDE4; --rule: #D07A45;
+          --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+          --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
-  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  .badge { display: inline-block; background: var(--warn); color: #111; font-weight: 700; font-size: 12px;
-           letter-spacing: 0.08em; padding: 2px 8px; border-radius: 4px; vertical-align: 4px; margin-left: 8px; }
-  .lede { color: var(--muted); margin: 0 0 20px; max-width: 860px; }
-  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
-  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
-  .scope { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-  canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: #0a0d11; }
-  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 14px; }
-  button, select { background: #222a35; color: var(--text); border: 1px solid var(--line); border-radius: 6px;
-                   padding: 6px 12px; font: inherit; cursor: pointer; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 var(--mono); }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font: 700 40px/1.05 var(--display); text-transform: uppercase; margin: 0 0 14px; padding-bottom: 14px;
+       border-bottom: 2px solid var(--rule); display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+  .badge { border: 1.5px solid var(--text); color: var(--text); font: 600 12px/1 var(--mono); letter-spacing: 0.16em; padding: 7px 12px; }
+  .lede { color: var(--muted); margin: 0 0 24px; max-width: 860px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
+  .scope { background: var(--panel); border: 1px solid var(--line); padding: 10px; }
+  canvas { display: block; width: 100%; height: auto; background: var(--bg); }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 12px;
+              letter-spacing: 0.08em; text-transform: uppercase; }
+  button, select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 0;
+                   padding: 7px 14px; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  button#play { background: var(--rule); border-color: var(--rule); color: var(--bg); font-weight: 600; min-width: 92px; }
+  button:hover, select:hover { border-color: var(--muted); }
   button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--truth); outline-offset: 2px; }
-  label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
-  input[type=range] { width: 170px; }
-  .side { display: flex; flex-direction: column; gap: 12px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
-  .card h2 { font-size: 15px; margin: 0 0 6px; }
-  .k { color: var(--muted); font-size: 13px; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; font-size: 14px; }
-  .legend div { font-size: 13px; padding: 2px 0; }
-  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
-  footer { color: var(--muted); font-size: 13px; margin-top: 22px; max-width: 900px; }
+  label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--rule); width: 15px; height: 15px; }
+  input[type=range] { width: 170px; accent-color: var(--rule); }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; }
+  .card h2 { font: 400 11px/1.4 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .k { color: var(--muted); font-size: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .legend div { font-size: 13px; padding: 3px 0; }
+  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+  footer { color: var(--muted); font-size: 12.5px; margin-top: 28px; max-width: 900px; border-top: 1px solid var(--line); padding-top: 6px; }
+  footer b { color: var(--text); }
   a { color: var(--truth); }
+  a:hover { color: var(--text); }
 </style>
 </head>
 <body>
@@ -90,7 +102,8 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const cv = $("map"), ctx = cv.getContext("2d");
-const COL = ["#ff6b4a", "#4aa8ff"], TRUTH = "#4fd1c5";
+const COL = ["#E8763A", "#4D8FE0"], TRUTH = "#6FB7A7";
+const MONO = '"IBM Plex Mono", ui-monospace, monospace';
 const EXT = 1650;  // metres from centre to edge
 const W = cv.width, H = cv.height;
 const X = (e) => W / 2 + e / EXT * (W / 2), Y = (n) => H / 2 - n / EXT * (H / 2), PX = W / 2 / EXT;
@@ -119,20 +132,21 @@ function truthAt(link, time) {
 }
 
 function drawBase() {
-  ctx.fillStyle = "#0a0d11"; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#1c232c"; ctx.lineWidth = 1; ctx.fillStyle = "#56606d"; ctx.font = "12px system-ui";
+  ctx.fillStyle = "#14100C"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(245,237,228,0.08)"; ctx.lineWidth = 1; ctx.fillStyle = "#8C7E70"; ctx.font = `400 12px ${MONO}`;
   for (let v = -1500; v <= 1500; v += 500) {
     ctx.beginPath(); ctx.moveTo(X(v), 0); ctx.lineTo(X(v), H); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke();
     if (v) { ctx.fillText(`${v} m`, X(v) + 4, H - 8); ctx.fillText(`${v} m`, 6, Y(v) - 4); }
   }
-  ctx.fillStyle = "#e6e9ee"; ctx.font = "13px system-ui";
+  ctx.fillStyle = "#F5EDE4"; ctx.font = `500 13px ${MONO}`;
   for (const s of D.sensors) {
     const x = X(s.e), y = Y(s.n);
     ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath(); ctx.fill();
     ctx.fillText(`${s.name} (${s.h} m)`, x + 11, y + 4);
   }
-  ctx.fillStyle = "rgba(242,201,76,0.9)"; ctx.font = "bold 13px system-ui"; ctx.fillText("SIMULATION", 12, 22);
+  ctx.font = `600 13px ${MONO}`; ctx.strokeStyle = "#F5EDE4"; ctx.lineWidth = 1.5; ctx.strokeRect(W - 122.5, 8.5, 112, 22);
+  ctx.fillStyle = "#F5EDE4"; ctx.fillText("SIMULATION", W - 113, 24);
 }
 
 function draw() {
