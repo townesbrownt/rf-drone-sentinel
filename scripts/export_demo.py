@@ -17,6 +17,7 @@ from sentinel.bench import TRAIN_SEEDS, pmap, scene_emitters
 from sentinel.classify import alerts, features, tracked, truth
 from sentinel.dsp import N_CH, TAPS, channelize, detect
 from sentinel.sim import WIDEBAND, render
+from theme import WATERFALL
 
 FS, FC = WIDEBAND["fs"], WIDEBAND["fc"]
 SEED, DUR_S = 500, 1.0  # a scene in no train/test set: two drones among all the confusers
@@ -42,7 +43,7 @@ def main():
     p = (np.abs(y[: len(y) // AVG * AVG]) ** 2).reshape(-1, AVG, N_CH).mean(axis=1)
     p = p[: len(p) // ROW_FRAMES * ROW_FRAMES].reshape(-1, ROW_FRAMES, N_CH).max(axis=1)
     db = 10 * np.log10(p / np.median(p))
-    rgb = matplotlib.colormaps["magma"](np.clip(db / 30, 0, 1))[..., :3]
+    rgb = WATERFALL(np.clip(db / 30, 0, 1))[..., :3]
     OUT.mkdir(parents=True, exist_ok=True)
     matplotlib.image.imsave(OUT / "waterfall.png", rgb)
 
