@@ -125,7 +125,12 @@ export class Band {
     for (const a of this.active) this.mix(a, re, im);
     this.active = this.active.filter(a => a.done < a.w.n);
     this.n0 += len;
-    const clip = x => x < -2048 ? -2048 : x > 2047 ? 2047 : Math.round(x);
+    // Split at the fractional half so the JIT can avoid a branch on each
+    // random sign. Adding 0.5 before flooring can misround just below 0.5.
+    const clip = x => {
+      const lower = Math.floor(x);
+      return Math.max(-2048, Math.min(2047, lower + Number(x - lower >= 0.5)));
+    };
     for (let n = 0; n < len; n++) { i[n] = clip(re[n] * spec.in_scale); q[n] = clip(im[n] * spec.in_scale); }
   }
 

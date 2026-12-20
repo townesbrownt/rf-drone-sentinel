@@ -167,3 +167,7 @@ def test_faults_keep_same_traffic(tmp_path):
 
 def test_simulator_mixer():
     subprocess.run(["node", str(Path(__file__).with_name("mix.mjs"))], check=True)
+
+
+def test_simd_channelizer():
+    subprocess.run(["node", str(Path(__file__).with_name("simd.mjs"))], check=True)

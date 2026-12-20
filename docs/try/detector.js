@@ -208,9 +208,39 @@ export class Screen {
 }
 
 // Samples in, bursts and screen out.
+// A separate instance owns each stream's filter history. The scalar channelizer
+// remains the reference and handles browsers without WebAssembly SIMD.
+export class VectorChannelizer {
+  constructor(spec, module) {
+    if (spec.coef.length !== 2048 || spec.b_fft !== 18 || spec.b_tw !== 18 || spec.fir_shift !== 12)
+      throw Error("Incompatible SIMD format");
+    const { memory, buffer, push } = new WebAssembly.Instance(module).exports;
+    const offset = buffer();
+    const plane = n => new Float64Array(memory.buffer, offset + n * N * 8, N);
+    this.i = plane(0); this.q = plane(1);
+    new Float64Array(memory.buffer, offset + 2 * N * 8, 2048).set(spec.coef);
+    const wr = plane(10), wi = plane(11), ref = new Channelizer(spec);
+    for (let span = 128; span >= 2; span /= 2) {
+      for (let j = 0; j < span; j++) {
+        const w = j * 128 / span;
+        wr[span+j] = ref.wr[w] / 262144;
+        wi[span+j] = ref.wi[w] / 262144;
+      }
+    }
+    this.yi = plane(12); this.yq = plane(13);
+    this.run = push;
+  }
+
+  push(i, q, at) {
+    this.i.set(i.subarray(at, at + N));
+    this.q.set(q.subarray(at, at + N));
+    return !!this.run();
+  }
+}
+
 export class Detector {
   constructor(spec) {
-    this.ch = new Channelizer(spec); this.cells = new Cells(spec); this.extract = new Extractor(spec);
+    this.ch = spec.simd ? new VectorChannelizer(spec, spec.simd) : new Channelizer(spec); this.cells = new Cells(spec); this.extract = new Extractor(spec);
     this.tracker = new Tracker(spec); this.screen = new Screen(spec);
   }
 

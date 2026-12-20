@@ -45,6 +45,9 @@ function run() {
 }
 const full = () => play(spec, settings, seconds, seed);
 const gold = full();
+if (!process.argv.includes("--scalar"))
+  spec.simd = new WebAssembly.Module(readFileSync(new URL("../docs/try/channel.wasm", import.meta.url)));
+console.log(spec.simd ? "SIMD" : "Scalar");
 run();
 const samples = [];
 for (let j = 0; j < 3; j++) {

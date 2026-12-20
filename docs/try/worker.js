@@ -5,10 +5,30 @@ import { Band, FC, FS, scene } from "./signals.js";
 
 const CHUNK = 65536, FRAME_S = 2048 / FS, DELAY_S = 3.5 * 256 / FS;  // a 64 us frame; the channelizer's delay
 
+async function accelerator() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch(new URL("./channel.wasm", import.meta.url), { signal: controller.signal });
+    if (response.ok) return await WebAssembly.compile(await response.arrayBuffer());
+  } catch { /* Unavailable or unsupported. Keep the JavaScript path. */ }
+  finally { clearTimeout(timeout); }
+}
+
+let loaded;
 async function load() {
+  const pending = accelerator();
   const r = await fetch(new URL("./spec.json", import.meta.url));
   if (!r.ok) throw Error("spec.json: " + r.status);
-  return r.json();
+  const spec = await r.json();
+  const simd = await pending;
+  if (simd) {
+    try {
+      new Detector({ ...spec, simd }); // check compatibility before starting the round
+      spec.simd = simd;
+    } catch { /* Different format or unavailable instance. */ }
+  }
+  return spec;
 }
 
 // Same rule as scripts/run_detector.py: a call is right if it shares most of its time, and its place, with a drone packet.
@@ -51,7 +71,7 @@ function rgba(screen) {
 
 if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
   try {
-    const s = await load();
+    const s = await (loaded ??= load().catch(error => { loaded = null; throw error; }));
     if (!data) { const b = rgba(new Detector(s).screen); postMessage({ picture: b, idle: true }, [b]); return; }
     let due = 0;
     const result = play(s, data.settings, data.seconds, data.seed, (screen, t, bursts, health) => {
@@ -60,6 +80,6 @@ if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
       const b = rgba(screen);
       postMessage({ picture: b, t, health, lit: screen.lit, rows: screen.rows.length, bursts: bursts.length, drone: bursts.filter(x => x.drone).length }, [b]);
     });
-    postMessage({ result });
+    postMessage({ result, channelizer: s.simd ? "SIMD" : "JS" });
   } catch (e) { postMessage({ error: String(e) }); }
 };

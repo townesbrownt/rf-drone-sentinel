@@ -49,6 +49,11 @@ for (const [mode, seed, noise] of [
         band.im = undefined;
       }
       band.read(i, q);
+      if (band === ref) {
+        const clip = x => Math.max(-2048, Math.min(2047, Math.round(x * spec.in_scale)));
+        i.set(band.re.map(clip));
+        q.set(band.im.map(clip));
+      }
       return [i, q, band.re, band.im];
     };
     const expected = read(ref);

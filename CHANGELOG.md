@@ -4,6 +4,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Browser channelizer
+- Added an optional WebAssembly SIMD channelizer and a JavaScript fallback. Reused the compiled module across rounds in one worker and sped up sample rounding. Added scalar comparisons and worker timing scripts.
+
 ### Browser simulation
 - Reused the sample buffers and calculated shared waveform parameters once per run of samples. Added a fixed-scene timing script and byte comparisons against the scalar mixer.
 
