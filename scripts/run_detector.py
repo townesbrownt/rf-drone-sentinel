@@ -9,6 +9,7 @@ Usage: uv run python scripts/health.py -- uv run python scripts/run_detector.py
 import json
 import pathlib
 import pickle
+from bisect import bisect_left
 
 import numpy as np
 from scipy.stats import chi2
@@ -49,6 +50,36 @@ def same_burst(d, lab):
     return overlaps(d, lab) and common > 0.5 * max(d.stop_s - d.start_s, lab.stop_s - lab.start_s)
 
 
+def match_calls(dets, labels):
+    """Mark both sides of every match in one pass, including overlapping or out-of-order packets."""
+    ok, hit = [False] * len(dets), [False] * len(labels)
+    # End before start at ties: packets that only touch cannot pass the strict overlap test.
+    edges = [(time, start, side, i)
+             for side, items in enumerate((dets, labels))
+             for i, item in enumerate(items) if item.start_s < item.stop_s
+             for time, start in ((item.start_s, True), (item.stop_s, False))]
+    active = [set(), set()]
+    for _, start, side, i in sorted(edges):
+        if not start:
+            active[side].remove(i)
+            continue
+        for j in active[1 - side]:
+            d, lab = (j, i) if side else (i, j)
+            if same_burst(dets[d], labels[lab]):
+                ok[d] = hit[lab] = True
+        active[side].add(i)
+    return ok, hit
+
+
+def first_correct_alert(alert_times, ends):
+    ends = sorted(ends)
+    for t in alert_times:
+        i = bisect_left(ends, t)
+        if any(abs(t - e) < 4.5 * FRAME_S for e in ends[max(0, i - 1):i + 1]):
+            return t
+    return None
+
+
 def score(scenes, name):
     right, recall, first, false_alerts, free_s = [], {1: [], 2: []}, [], 0, 0.0
     for s in scenes:
@@ -57,14 +88,14 @@ def score(scenes, name):
         if not n:
             false_alerts += sum(1 for i, t in enumerate(al) if i == 0 or t - al[i - 1] > CONTEXT_S)
             free_s += s["dur"]
-        ok = [any(same_burst(d, lab) for lab in s["labels"]) for d in dets]
+        ok, hit = match_calls(dets, s["labels"])
         right += ok
         if n:
-            recall[n] += [any(same_burst(d, lab) for d in dets) for lab in s["labels"]]
+            recall[n] += hit
             # each detector's own alerts; one counts if a correct call raised it (reported within 4 frames of its end)
             ends = [d.stop_s for d, k in zip(dets, ok) if k]
-            good = [t for t in al if any(abs(t - e) < 4.5 * FRAME_S for e in ends)]
-            first.append(good[0] - s["labels"][0].start_s if good else None)
+            good = first_correct_alert(al, ends)
+            first.append(good - s["labels"][0].start_s if good is not None else None)
     found = [t for t in first if t is not None]
     hours = free_s / 3600
     return dict(burst_recall_1_drone=float(np.mean(recall[1])), elrs_bursts_1_drone=len(recall[1]),

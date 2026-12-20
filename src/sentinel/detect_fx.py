@@ -9,7 +9,9 @@ frames, bounded memory, no look-ahead. Frames here are averaged frames: 8 channe
   alerts()  drone bursts -> link alert
 """
 
+from collections import deque
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from scipy import ndimage, stats
@@ -64,15 +66,19 @@ def modes():
 WIDTHS = (int(np.ceil(BW_HZ[0] * N_CH / 32e6)), int(BW_HZ[1] * N_CH / 32e6))  # channels: 2..6
 
 
-def min_hits():
-    """ROM [mode][n]: on-grid bursts needed out of n candidates so that chance is below 10^-MIN_EVIDENCE."""
-    rom = np.zeros((len(modes()), MAX_N + 1), np.int64)
-    k = np.arange(MAX_N + 2)
-    for i, m in enumerate(modes()):
-        p = (2 * TOL + 1) / m.interval  # ticks that count as on the grid, out of one interval
-        for n in range(MAX_N + 1):
-            rom[i, n] = k[stats.binom.sf(k - 1, n, p) <= 10.0**-MIN_EVIDENCE][0]
+@lru_cache(maxsize=4)
+def _hit_table(intervals, tol, limit, evidence):
+    # isf returns the first k with P(X > k) <= alpha. The RTL tests P(X >= hits), so add one.
+    p = (2 * tol + 1) / np.asarray(intervals)[:, None]
+    n = np.arange(limit + 1)
+    rom = stats.binom.isf(10.0**-evidence, n, p).astype(np.int64) + 1
+    rom.setflags(write=False)
     return rom
+
+
+def min_hits():
+    """Independent [mode][n] ROM for callers that edit or serialize the thresholds."""
+    return _hit_table(tuple(m.interval for m in modes()), TOL, MAX_N, MIN_EVIDENCE).copy()
 
 
 def encode(p):
@@ -176,7 +182,7 @@ def bursts(p, floor, grow, seed):
 def track(bs):
     """Set mode and drone on each burst, in report order. A burst fits at most one mode: their lengths do not overlap."""
     table, rom = modes(), min_hits()
-    hist = []  # (mode, start, phase, centre in half-channels), newest last
+    hist = deque(maxlen=HISTORY)  # (mode, start, phase, centre in half-channels), newest last
     for b in bs:
         fits = [i for i, m in enumerate(table) if m.len_min <= b.length <= m.len_max]
         if not fits or not WIDTHS[0] <= b.hi - b.lo + 1 <= WIDTHS[1]:
@@ -186,7 +192,10 @@ def track(bs):
         phase, f = b.start * TICK % m.interval, b.lo + b.hi
         n = hits = 0
         hopped = False
-        for mode, start, ph, fj in reversed(hist[-HISTORY:]):
+        # The required hits never decrease with candidate count. Once we clear the largest
+        # possible threshold AND have a hop, older entries cannot reverse the decision.
+        sufficient = int(rom[b.mode, min(MAX_N, len(hist))])
+        for mode, start, ph, fj in reversed(hist):
             age = b.start - start
             if age > m.window + MAX_LEN or n == MAX_N:
                 break  # reports are in closing order, so start times are out of order by less than MAX_LEN
@@ -197,6 +206,8 @@ def track(bs):
             if min(d, m.interval - d) <= TOL and 2 * age * TICK >= m.interval:
                 hits += 1
                 hopped |= abs(f - fj) >= MIN_HOP
+                if hopped and hits >= sufficient:
+                    break
         b.drone = bool(n and hits >= rom[b.mode, n] and hopped)
         hist.append((b.mode, b.start, phase, f))
     return bs
