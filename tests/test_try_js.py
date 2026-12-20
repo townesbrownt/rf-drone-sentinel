@@ -163,3 +163,7 @@ def test_faults_keep_same_traffic(tmp_path):
     assert normal["health"] == dict(blocks=59, gaps=0, overload=0)
     assert gaps["health"]["gaps"] == 9
     assert overload["health"]["overload"] == 59
+
+
+def test_simulator_mixer():
+    subprocess.run(["node", str(Path(__file__).with_name("mix.mjs"))], check=True)

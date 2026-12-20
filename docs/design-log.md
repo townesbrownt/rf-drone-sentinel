@@ -232,3 +232,9 @@ The display keeps Copper and the pixel reference. Paper, strong headings, thin r
 ## 2026-12-20 · Measuring bounded history
 
 On a stream of 20,000 widely spaced synthetic candidates, peak traced Python allocations went from 2,287,808 to 142,784 bytes. We cleared the tuple free list before each run and used a warm threshold table for both. This excludes the caller's input and output lists, native memory and the rest of the process. The timing case favors early exits because all candidates follow a packet clock. More ambiguous scenes can require a full scan.
+
+## 2026-12-20 · Spending less time generating the test band
+
+On a busy synthetic scene, mixing took longer than detection. Keep one pair of scratch buffers per simulated receiver. For chirps, use the power-of-two symbol length to wrap the sweep. Compute the bit frequency once for plain FSK and reuse the flat part of each reader symbol. Smooth transitions still need individual samples. Keep the original order of phase additions, fading updates and float rounding. Skipping quiet intervals would also skip noise and change the detector input.
+
+Run `node scripts/bench_round.mjs` under the health guard. Seed 76213 gives a 250 ms request padded to whole blocks. On this PC the median of three warm Node runs went from 771 to 284 ms for mixing and 1,292 to 834 ms for the full worker round compared with 9219ac1. The channelizer probe repeats the final block independently and overlaps detector work conceptually. These timings exclude painting and measure simulated traffic, with no claim about receiver throughput. The extra branches are covered by `tests/mix.mjs` against the scalar loop, including uneven block lengths, fade recovery and noiseless buffer reuse.

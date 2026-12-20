@@ -4,6 +4,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Browser simulation
+- Reused the sample buffers and calculated shared waveform parameters once per run of samples. Added a fixed-scene timing script and byte comparisons against the scalar mixer.
+
 ### Receiver checks and software performance
 - Added fixed-seed replay, dropped blocks and excessive gain to the test bench. A warning keeps unreliable captures out of the score.
 - Reworked all three demos with local type, original signal artwork, shared navigation and the existing Copper display. Paused plots redraw only on interaction.

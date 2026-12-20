@@ -22,13 +22,13 @@ function lora(sf, bw, toa, r) {
   const payload = Array.from({ length: Math.max(1, Math.round(toa * bw / m - 12.25)) }, () => r.int(0, m));
   const head = [...Array(8).fill(0), 8, 16], chirp = (n, s) => (((n / sym + s / m) % 1) - 0.5) * bw;
   const down0 = 10 * sym, pay0 = down0 + 2 * sym + sym / 4;
-  return { n: pay0 + payload.length * sym, freq: n => n < down0 ? chirp(n % sym, head[Math.floor(n / sym)])
+  return { n: pay0 + payload.length * sym, sweep: {sym, m, bw, head, payload, down0, pay0}, freq: n => n < down0 ? chirp(n % sym, head[Math.floor(n / sym)])
     : n < pay0 ? -chirp((n - down0) % sym, 0) : chirp((n - pay0) % sym, payload[Math.floor((n - pay0) / sym)]) };
 }
 
 function fsk(seconds, rate, dev, r, smooth = 0) {  // smooth: part of a bit spent changing frequency (GFSK)
   const bits = Array.from({ length: Math.floor(seconds * rate) }, () => r() < 0.5 ? -1 : 1), n = Math.round(bits.length * FS / rate);
-  return { n, freq: k => {
+  return { n, bit: !smooth && Number.isInteger(FS / rate) ? FS / rate : 0, freq: k => {
     const x = k * rate / FS, b = Math.min(Math.floor(x), bits.length - 1), at = x - b;
     if (!smooth || at > smooth || b === 0) return dev * bits[b];
     return dev * (bits[b - 1] + (bits[b] - bits[b - 1]) * (0.5 - 0.5 * Math.cos(Math.PI * at / smooth)));
@@ -38,7 +38,7 @@ function fsk(seconds, rate, dev, r, smooth = 0) {  // smooth: part of a bit spen
 export function rfid(seconds, r) {  // 1 ms of reader commands (25 us symbols, 90 % depth), then 3 ms of plain carrier
   const bits = Array.from({ length: Math.ceil(seconds / 25e-6) + 1 }, () => r() < 0.5), rms = Math.sqrt(0.25 * 0.505 + 0.75);
   const level = j => j >= 0 && j % 160 < 40 && !bits[j] ? 0.1 : 1;
-  return { n: Math.round(seconds * FS), freq: () => 0, amp: n => {  // edges take 200 samples, so the signal stays in its channel
+  return { n: Math.round(seconds * FS), reader: true, freq: () => 0, amp: n => {  // edges take 200 samples, so the signal stays in its channel
     const j = Math.floor(n / 800), b = level(j);
     return (n % 800 < 200 ? level(j - 1) + (b - level(j - 1)) * (n % 800) / 200 : b) / rms;
   } };
@@ -107,7 +107,13 @@ export class Band {
 
   // The next `len` samples as 12-bit integers
   read(i, q) {
-    const len = i.length, { noise, spec } = this, re = new Float32Array(len), im = new Float32Array(len);
+    const len = i.length, { noise, spec } = this;
+    if (this.re?.length !== len) {
+      this.re = new Float32Array(len);
+      this.im = new Float32Array(len);
+    }
+    const { re, im } = this;
+    if (!noise.length) { re.fill(0); im.fill(0); }
     if (noise.length) for (let at = 0; at < len; at += 4096) {  // sums of random stretches of one table
       const o = [0, 0, 0, 0].map(() => this.r.int(0, noise.length - 4096));
       for (let n = 0; n < Math.min(4096, len - at); n++) { re[at + n] = noise[o[0] + n] + noise[o[1] + n]; im[at + n] = noise[o[2] + n] + noise[o[3] + n]; }
@@ -116,20 +122,63 @@ export class Band {
       const b = this.bursts[this.next], w = b.wave();
       this.active.push({ b, w, at: Math.round(b.t * FS), done: 0, phase: this.r() * LUT, amp: Math.sqrt(10 ** (b.snr / 10) * b.bw / FS) });
     }
-    for (const a of this.active) {
-      const { b, w } = a, step = LUT / FS, mid = b.f - FC;
-      let n = a.at + a.done - this.n0;
-      for (let gain = 0; n < len && a.done < w.n; n++, a.done++) {
-        if (a.done % 1024 === 0 || !gain) gain = a.amp * (b.fade ? b.fade((this.n0 + n) / FS, b.f) : 1);
-        const g = w.amp ? gain * w.amp(a.done) : gain;
-        a.phase += (mid + w.freq(a.done)) * step;
-        const p = Math.floor(a.phase);
-        re[n] += g * SIN[p + LUT / 4 & LUT - 1]; im[n] += g * SIN[p & LUT - 1];
-      }
-    }
+    for (const a of this.active) this.mix(a, re, im);
     this.active = this.active.filter(a => a.done < a.w.n);
     this.n0 += len;
     const clip = x => x < -2048 ? -2048 : x > 2047 ? 2047 : Math.round(x);
     for (let n = 0; n < len; n++) { i[n] = clip(re[n] * spec.in_scale); q[n] = clip(im[n] * spec.in_scale); }
+  }
+
+  // Keep the original phase additions and Float32 rounding. Only the parameters
+  // shared by a run of samples move outside the inner loop.
+  mix(a, re, im) {
+    const { b, w } = a, step = LUT / FS, mid = b.f - FC;
+    let pos = a.done, phase = a.phase, n = a.at + pos - this.n0;
+    const stop = Math.min(w.n, pos + re.length - n);
+    while (pos < stop) {
+      const gain = a.amp * (b.fade ? b.fade((this.n0 + n) / FS, b.f) : 1);
+      const end = Math.min(stop, pos + (gain ? 1024 - pos % 1024 : 1));
+      if (w.sweep) {
+        const { sym, m, bw, head, payload, down0, pay0 } = w.sweep;
+        // Both supported bandwidths give a power of two samples per chirp.
+        while (pos < end) {
+          const down = pos >= down0 && pos < pay0;
+          const rel = pos < pay0 ? pos : pos - pay0;
+          const symbol = Math.floor(rel / sym);
+          const code = down ? 0 : (pos < down0 ? head : payload)[symbol];
+          const shift = rel - pos + code * (sym / m);
+          const slope = (down ? -bw : bw) / sym;
+          const until = Math.min(end, pos + sym - rel % sym, down ? pay0 : Infinity);
+          for (; pos < until; pos++, n++) {
+            const freq = (((pos + shift) & (sym - 1)) - sym / 2) * slope;
+            phase += (mid + freq) * step;
+            const p = Math.floor(phase);
+            re[n] += gain * SIN[p + LUT / 4 & LUT - 1]; im[n] += gain * SIN[p & LUT - 1];
+          }
+        }
+      } else if (w.bit || w.reader) {
+        while (pos < end) {
+          const delta = (mid + w.freq(pos)) * step, span = w.bit || 800;
+          const until = Math.min(end, pos + span - pos % span);
+          // The first 200 samples of each reader symbol can be a ramp.
+          const flat = w.reader ? gain * w.amp(pos - pos % span + 200) : gain;
+          for (; pos < until; pos++, n++) {
+            const g = w.reader && pos % span < 200 ? gain * w.amp(pos) : flat;
+            phase += delta;
+            const p = Math.floor(phase);
+            re[n] += g * SIN[p + LUT / 4 & LUT - 1]; im[n] += g * SIN[p & LUT - 1];
+          }
+        }
+      } else {
+        for (; pos < end; pos++, n++) {
+          const g = w.amp ? gain * w.amp(pos) : gain;
+          phase += (mid + w.freq(pos)) * step;
+          const p = Math.floor(phase);
+          re[n] += g * SIN[p + LUT / 4 & LUT - 1]; im[n] += g * SIN[p & LUT - 1];
+        }
+      }
+    }
+    a.done = pos;
+    a.phase = phase;
   }
 }
