@@ -4,6 +4,10 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added ("Try to beat it" demo)
+- `docs/try.html`: visitors set up a drone link, the surroundings and the other radios, and the detector tries to catch it in one second of simulated signal. Everything runs in the browser.
+- `docs/try/detector.js`: the whole detector in JavaScript, number for number the same as `sentinel.fixed`, `detect_fx` and `display_fx` (`tests/test_try_js.py`, needs Node). `docs/try/signals.js` is a streaming band simulator. `scripts/export_roms.py` writes their constants to `docs/try/spec.json`.
+
 ### Added (the FPGA's own screen)
 - `rtl/waterfall_vga.sv` and `rtl/sentinel_top.sv`: ADC samples in, 640x480 VGA picture and drone alert out, with no processor or frame buffer. Pixel-exact with the new model `sentinel.display_fx`.
 - `scripts/film_fpga.py`: records the simulated VGA port on the demo scene (`docs/img/fpga_screen.gif`) and checks the last picture against the model.

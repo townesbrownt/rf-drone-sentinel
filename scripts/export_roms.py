@@ -1,12 +1,15 @@
-"""Write the RTL's ROM images from the Python spec (sentinel.fixed), so hardware and model share one source.
+"""Write the RTL's ROM images and the browser demo's constants from the Python spec (sentinel.fixed), so hardware and model share one source.
 
 rtl/mem/coef_p<p>.hex : FIR coefficients for tap p (256 lines, b_coef-bit two's complement)
 rtl/mem/tw_re.hex, tw_im.hex : FFT twiddles W^k, k = 0..127 (b_tw-bit two's complement)
 rtl/mem/min_hits.hex : clock tracker, hits needed for {mode, candidates} (4096 lines)
 rtl/mem/overlay.hex : the screen's text, 1 bit per pixel (80 lines of 20 32-bit words)
 rtl/detector_pkg.sv : constants, from sentinel.detect_fx and sentinel.display_fx
+docs/try/spec.json : the same numbers for the browser demo's copy of the detector (docs/try/detector.js)
 Usage: uv run python scripts/export_roms.py
 """
+
+import json
 
 import matplotlib
 import numpy as np
@@ -15,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from sentinel import detect_fx as d
 from sentinel import display_fx as v
 from sentinel.fixed import FxConfig, coefficients, twiddles
+from sentinel.sim import ELRS_MODES
 
 
 def write_hex(path, values, bits):
@@ -73,6 +77,22 @@ def write_overlay(path):
     write_hex(path, words, 32)
 
 
+def write_demo_spec(path, cfg):
+    hq, fir_shift = coefficients(cfg)
+    wr, wi = twiddles(cfg)
+    grow, seed = d.thresholds()
+    assert cfg.b_fir == cfg.b_fft and (cfg.b_in, v.ROW_SHIFT) == (12, 5), "fixed in docs/try"
+    json.dump(dict(
+        coef=hq.ravel().tolist(), fir_shift=fir_shift, tw_re=wr.tolist(), tw_im=wi.tolist(), b_tw=cfg.b_tw, b_fft=cfg.b_fft,
+        in_scale=cfg.in_scale, grow=grow, seed=seed, steady=d.STEADY, decay=d.DECAY, gap=d.GAP, max_len=d.MAX_LEN,
+        min_len=d.MIN_LEN, slots=d.SLOTS, widths=d.WIDTHS, tick=d.TICK, tol=d.TOL, history=d.HISTORY, max_n=d.MAX_N,
+        min_hop=d.MIN_HOP, window=d.WINDOW, modes=[vars(m) for m in d.modes()], min_hits=d.min_hits().tolist(),
+        packets=ELRS_MODES, teal=v.TEAL, copper=v.COPPER, bg=v.BG, panel=v.PANEL, dim=v.DIM, text=v.TEXT,
+        lit_scan=v.LIT_SCAN, lit_drone=v.LIT_DRONE, lamp_scan=v.LAMP_SCAN, lamp_drone=v.LAMP_DRONE,
+        overlay=np.packbits(v.overlay().astype(np.uint8)).view(">u4").tolist(),
+    ), open(path, "w", newline="\n"), separators=(",", ":"))
+
+
 def main(cfg=FxConfig()):
     hq, fir_shift = coefficients(cfg)
     for p, row in enumerate(hq):
@@ -88,6 +108,7 @@ def main(cfg=FxConfig()):
         640, 64, 40, 200, (8, 32), (376, 472), (480, 576), d.WINDOW), "fixed in rtl/waterfall_vga.sv"
     assert (d.AVG, d.MANT, d.NBHD, d.SLOTS, d.HISTORY, d.MAX_N) == (8, 10, 33, 32, 1024, 511), "fixed in the RTL"
     write_package("rtl/detector_pkg.sv")
+    write_demo_spec("docs/try/spec.json", cfg)
     print(f"wrote {len(hq)} coefficient ROMs and 2 twiddle ROMs; FIR shift {fir_shift}")
 
 

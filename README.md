@@ -8,6 +8,8 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 
 *Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
 
+**[Try to beat it](https://townesbrownt.github.io/rf-drone-sentinel/try.html):** set up a drone signal, or none at all, and see whether the detector catches it. The page runs the FPGA's exact arithmetic in your browser; `tests/test_try_js.py` checks it against the Python specification, from samples to screen pixels.
+
 > Status: simulation pipeline, fixed-point model, complete FPGA detector (simulated and synthesized, not yet run on a board) and demo page working. **[Live demo](https://townesbrownt.github.io/rf-drone-sentinel/)**. Every number here comes from a script in this repo that anyone can re-run.
 
 ## Scope
