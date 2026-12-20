@@ -1,5 +1,7 @@
 # rf-drone-sentinel
 
+**Small drones are cheap, everywhere, and hard to spot. RF Drone Sentinel listens for them.** Most hobby and racing drones are flown over a radio link that hides in a crowded public band, sharing the airwaves with smart meters, toll-tag readers and countless connected gadgets. This project picks out the telltale rhythm of a drone's control signal from all that background chatter and raises an alert within a fraction of a second, while staying completely silent itself: it only listens and never transmits. The whole detector fits on a single low-cost chip, so it could live in a small, low-power sensor near an airport, a stadium or a base, and a few sensors working together can estimate where both the drone and its pilot are. It has been built and tested end to end in simulation, and every result below can be re-run from the code in this repo.
+
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs as a complete FPGA design, radio samples in and drone alert out, verified bit-exact against a Python model in simulation.
 
 [![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
