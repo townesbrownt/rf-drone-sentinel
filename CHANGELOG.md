@@ -4,6 +4,12 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Receiver checks and software performance
+- Added fixed-seed replay, dropped blocks and excessive gain to the test bench. A warning keeps unreliable captures out of the score.
+- Reworked all three demos with local type, original signal artwork, shared navigation and the existing Copper display. Paused plots redraw only on interaction.
+- Bounded reference history at 1,024 records. The tracker stops early only when the remaining history cannot change a positive decision.
+- Reused the hit table and matched calls and labels in one pass over ordered interval endpoints. Added comparison benchmarks and ROM, scoring and replay tests. The FPGA logic, detector settings and stored measurement tables stay the same.
+
 ### Added ("Try to beat it" demo)
 - `docs/try.html`: visitors set up a drone link, the surroundings and the other radios, and the detector tries to catch it in one second of simulated signal. Everything runs in the browser.
 - `docs/try/detector.js`: the whole detector in JavaScript, number for number the same as `sentinel.fixed`, `detect_fx` and `display_fx` (`tests/test_try_js.py`, needs Node). `docs/try/signals.js` is a streaming band simulator. `scripts/export_roms.py` writes their constants to `docs/try/spec.json`.

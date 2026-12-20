@@ -210,3 +210,25 @@ One entry per decision: date, decision, why, alternatives rejected.
 - **Scoring:** "caught" needs an alert raised by a burst that matches a true packet, the same rule as `scripts/run_detector.py`. A round with alerts but none on a true packet counts as a false alarm for the visitor. If the drone was caught too, the detector keeps the point and the page says that a wrong mark also raised an alert.
 - **What visitors can change:** signal strength, packet format, lost packets, surroundings and other traffic, meaning conditions a receiver meets. There is no option to change a link's timing to avoid detection; the page states which links the detector does not know.
 - **Found in review:** the first browser RFID reader switched its carrier on and off in one sample, which spread it over 7 channels instead of 3 and made crowded rounds too hard. Edges are now softened as in Python, and a test compares the two spectra.
+
+## 2026-12-20 · Fast reference calculations
+
+The same six packet intervals gave the same table each time the tracker started. Building it used 3,072 separate survival-function calls. The inverse survival function gives the threshold for a strict greater-than test, so adding one gives the inclusive threshold our detector needs. Build the whole array together and cache by intervals, tolerance, limit and evidence. Each caller gets a private copy. Reading the hardware file directly would break the reference model's independence. The benchmark compares every active entry to the original search. The ROM test checks the 1,024 reserved entries as well.
+
+A call and a packet can pass the scoring rule only while their times overlap. Scan sorted start and stop times, close intervals first at a tie and test just the active opposite set. Keep both sets of match flags so duplicated and partially overlapping calls keep the original meaning. Search the two nearest packet ends for the first correct alert. A greedy one-to-one match would change recall. Dense simultaneous activity can still require many comparisons.
+
+The first version read only the last 1,024 candidates but copied that slice and kept everything older. A bounded deque keeps exactly the history used by the reference. We can also stop scanning once a hop is seen and the number of hits already clears the highest possible threshold for this history. Adding candidates cannot decrease the binomial threshold. A regression test checks this property across every mode. Stopping at the threshold for just the entries visited so far could create false calls.
+
+The local five-repeat medians from `scripts/bench_tracking.py` were 199.23 to 1.94 ms for a cold table, 200.55 to 1.04 ms for 200 warm candidate decisions and 300.08 to 1.13 ms for 800 calls and 1,000 labels. The first two timings overlap. Never add those gains together. The input is synthetic, the accuracy thresholds are unchanged and none of this changes an FPGA clock or establishes a field detection rate.
+
+## 2026-12-20 · Receiver quality and interface
+
+A missing sample stream and a quiet band can both produce no alert. The new monitor checks every 65,536 complex samples at 32 MS/s. An all-zero block or at least one percent of its sample pairs touching either 12-bit rail makes that round unscored. The latter is a deliberately visible demonstration threshold. It needs physical calibration before use with hardware. A valid zero-filled input could trigger it, and short losses may escape it.
+
+Apply the fault after generating samples so the seed still selects identical traffic. The gap profile zeros five blocks per group of forty, including the partial group at the end. The overload profile multiplies the quantized input by 256 and clips it. This is a stress example, independent of the FPGA arithmetic. Changing the detector threshold to compensate would confound receiver damage with classification performance.
+
+The display keeps Copper and the pixel reference. Paper, strong headings, thin rules and a wave diagram distinguish navigation from the simulated screen. Local Archivo and IBM Plex Mono files remove font requests. The paused drawings now update on actual changes, including display toggles and scrubbing. Reduced-motion users get an informative still first. The overview image is captured from that state. A second renderer could have drifted from the working demo.
+
+## 2026-12-20 · Measuring bounded history
+
+On a stream of 20,000 widely spaced synthetic candidates, peak traced Python allocations went from 2,287,808 to 142,784 bytes. We cleared the tuple free list before each run and used a warm threshold table for both. This excludes the caller's input and output lists, native memory and the rest of the process. The timing case favors early exits because all candidates follow a packet clock. More ambiguous scenes can require a full scan.

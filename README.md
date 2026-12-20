@@ -4,11 +4,17 @@
 
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs as a complete FPGA design, radio samples in and drone alert out, verified bit-exact against a Python model in simulation.
 
-[![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
+[![Simulated band monitor with two links, a waterfall, a link alert and burst counters](docs/img/monitor.png)](https://townesbrownt.github.io/rf-drone-sentinel/)
 
-*Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
+[Band monitor](https://townesbrownt.github.io/rf-drone-sentinel/) · [Test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html) · [Simulated sensor map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) · [Original slow-motion recording](docs/img/demo.gif)
 
-**[Try to beat it](https://townesbrownt.github.io/rf-drone-sentinel/try.html):** set up a drone signal, or none at all, and see whether the detector catches it. The page runs the FPGA's exact arithmetic in your browser; `tests/test_try_js.py` checks it against the Python specification, from samples to screen pixels.
+**Try a receiver fault.** On the test bench, run a normal capture, select **Reuse last seed**, then select **Dropped blocks** or **Excess gain** without changing the traffic. The same packets reach a different simulated receiver. The screen keeps reporting the detector's decisions. A damaged capture gets a warning and no score, even if the detector saw a link.
+
+The quality check runs outside the FPGA. It recognizes zero-filled blocks and frequent samples at the converter limits. A clean result cannot rule out lost samples, other interference or a link. [Receiver checks and replay tests](tests/test_try_js.py) cover the simulated faults.
+
+**Run locally** with `python -m http.server 8000 --bind 127.0.0.1 --directory docs` from this folder. Open [the local monitor](http://127.0.0.1:8000/). The demos include their own fonts, artwork and signal data. To reproduce the image above with Chrome and playwright-core, run `uv run python scripts/health.py -- node scripts/capture_preview.mjs` while the server is running.
+
+**Python performance.** On one Windows workstation, tracking 200 extracted candidates on a simulated packet clock fell from 200.55 to 1.04 ms with a warm table. Matching 800 calls against 1,000 synthetic labels fell from 300.08 to 1.13 ms. Across 20,000 sparse candidates the peak Python allocations traced during tracking fell from 2,287,808 to 142,784 bytes. The generator excluded input and output lists. The median times measure two separate software stages. They exclude waveform generation, channelization and hardware. Reproduce with `uv run python scripts/health.py -- uv run python scripts/bench_tracking.py`. The script checks both outputs against the previous algorithms.
 
 > Status: simulation pipeline, fixed-point model, complete FPGA detector (simulated and synthesized, not yet run on a board) and demo page working. **[Live demo](https://townesbrownt.github.io/rf-drone-sentinel/)**. Every number here comes from a script in this repo that anyone can re-run.
 
