@@ -2,13 +2,17 @@
 import { readFileSync } from "node:fs";
 import { Cells, Channelizer, Detector, Extractor, Tracker } from "../docs/try/detector.js";
 import { Band, rfid, rng, scene } from "../docs/try/signals.js";
+import { CaptureHealth } from "../docs/try/health.js";
 import { play } from "../docs/try/worker.js";
 
 const read = p => JSON.parse(readFileSync(p, "utf8"));
 const spec = read(new URL("../docs/try/spec.json", import.meta.url)), job = read(process.argv[2]);
 const ints = p => { const b = readFileSync(p); return new Int16Array(b.buffer, b.byteOffset, b.length / 2); };
 let out;
-if (job.kind === "samples") {  // the whole chain on recorded samples, plus raw frames from its first two steps
+if (job.kind === "health") {
+  out = new CaptureHealth();
+  for (const [i, q] of job.blocks) out.push(i, q);
+} else if (job.kind === "samples") {  // the whole chain on recorded samples, plus raw frames from its first two steps
   const i = ints(job.i), q = ints(job.q), det = new Detector(spec), bursts = det.push(i, q);
   const ch = new Channelizer(spec), cells = new Cells(spec), y = [], c = [];
   for (let at = 0; at < job.raw; at += 256) if (ch.push(i, q, at)) {
@@ -33,6 +37,6 @@ if (job.kind === "samples") {  // the whole chain on recorded samples, plus raw 
   out = Array.from({ length: w.n }, (_, n) => w.amp(n));
 } else if (job.kind === "round") {
   const r = play(spec, job.settings, job.seconds, job.seed);
-  out = { ...r, packets: r.packets.length };
+  out = job.keepPackets ? r : { ...r, packets: r.packets.length };
 }
 process.stdout.write(JSON.stringify(out));

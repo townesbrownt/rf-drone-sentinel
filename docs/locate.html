@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rf-drone-sentinel: locating drones and pilots (simulation)</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
   /* "Bench instrument" theme (Copper palette), as docs/index.html and scripts/theme.py. The two links use the
      scene-figure copper and blue (scripts/theme.py SCENE_KINDS), checked for colour-blind separation on --bg. */
@@ -47,14 +44,26 @@
   a { color: var(--truth); }
   a:hover { color: var(--text); }
 </style>
+<link rel="stylesheet" href="instrument.css">
 </head>
-<body>
+<body class="locate">
 <main>
-  <h1>Locating drones and their pilots <span class="badge">SIMULATION</span></h1>
-  <p class="lede">Five receive-only sensors hear the same ExpressLRS bursts at slightly different times. Each time difference puts the
-    transmitter on a hyperbola, and the hyperbolas cross at the transmitter. The pilot's handset sends almost every packet; the drone
-    answers in the telemetry slots, so the same link gives away both. Everything on this page is simulated: sensors, radios,
-    propagation, noise and clock errors. 20 s, two links.</p>
+  <div class="topline">
+    <div class="brand"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</div>
+    <nav aria-label="Simulations">
+      <a href="index.html">Band monitor</a>
+      <a href="try.html">Test bench</a>
+      <a href="locate.html" aria-current="page">Sensor map</a>
+    </nav>
+  </div>
+  <header class="sheet">
+    <div>
+      <div class="kicker">03 / Simulation &nbsp; • &nbsp; Receive only</div>
+      <h1>Sensor geometry</h1>
+      <p class="lede">Five simulated receivers hear two links at different times. Compare the inferred positions with ground truth and watch the uncertainty change.</p>
+    </div>
+    <img src="plate.svg" width="480" height="158" alt="">
+  </header>
 
   <div class="stage">
     <section class="scope" aria-label="Map">
@@ -107,7 +116,7 @@ const MONO = '"IBM Plex Mono", ui-monospace, monospace';
 const EXT = 1650;  // metres from centre to edge
 const W = cv.width, H = cv.height;
 const X = (e) => W / 2 + e / EXT * (W / 2), Y = (n) => H / 2 - n / EXT * (H / 2), PX = W / 2 / EXT;
-let D = null, t = 0, playing = true, last = null;
+let D = null, t = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, last = null, pending = 0;
 
 function rgba(hex, a) {
   const v = parseInt(hex.slice(1), 16);
@@ -137,13 +146,14 @@ function drawBase() {
   for (let v = -1500; v <= 1500; v += 500) {
     ctx.beginPath(); ctx.moveTo(X(v), 0); ctx.lineTo(X(v), H); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke();
-    if (v) { ctx.fillText(`${v} m`, X(v) + 4, H - 8); ctx.fillText(`${v} m`, 6, Y(v) - 4); }
+    if (v) { ctx.fillText(`${v} m`, Math.min(W - 50, X(v) + 4), H - 8); ctx.fillText(`${v} m`, 6, Y(v) - 4); }
   }
   ctx.fillStyle = "#F5EDE4"; ctx.font = `500 13px ${MONO}`;
   for (const s of D.sensors) {
     const x = X(s.e), y = Y(s.n);
     ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath(); ctx.fill();
-    ctx.fillText(`${s.name} (${s.h} m)`, x + 11, y + 4);
+    const label = s.name + " (" + s.h + " m)", length = ctx.measureText(label).width;
+    ctx.fillText(label, x + 11 + length > W ? x - length - 11 : x + 11, y + 4);
   }
   ctx.font = `600 13px ${MONO}`; ctx.strokeStyle = "#F5EDE4"; ctx.lineWidth = 1.5; ctx.strokeRect(W - 122.5, 8.5, 112, 22);
   ctx.fillStyle = "#F5EDE4"; ctx.fillText("SIMULATION", W - 113, 24);
@@ -209,7 +219,7 @@ function draw() {
 }
 
 function panel(L, est) {
-  const link = D.links[L], out = [`<h2 style="color:${COL[L]}">Link ${L + 1}: ELRS ${link.mode.replace("lora", "")} Hz</h2>`];
+  const link = D.links[L], out = [`<h2 style="color:${L ? "#204f9a" : "#ac381a"}">Link ${L + 1}: ELRS ${link.mode.replace("lora", "")} Hz</h2>`];
   const row = (k, v) => out.push(`<div class="row"><span class="k">${k}</span><span>${v}</span></div>`);
   if (est.pilot) {
     const h = est.pilot.h, err = Math.hypot(h[1] - link.pilot[0], h[2] - link.pilot[1]);
@@ -235,16 +245,24 @@ function frame(now) {
     t += (now - last) / 1000 * parseFloat($("speed").value);
     if (t > D.duration_s) t = 0;
   }
-  last = now; draw(); requestAnimationFrame(frame);
+  pending = 0; last = now; draw();
+  if (playing) schedule();
 }
-$("play").addEventListener("click", () => { playing = !playing; $("play").textContent = playing ? "Pause" : "Play"; });
-$("scrub").addEventListener("input", (e) => { t = e.target.value / 1000 * D.duration_s; });
+function schedule() {
+  if (D && !document.hidden && !pending) pending = requestAnimationFrame(frame);
+}
+$("play").addEventListener("click", () => { playing = !playing; last = null; schedule(); $("play").textContent = playing ? "Pause" : "Play"; });
+$("scrub").addEventListener("input", (e) => { if (D) t = e.target.value / 1000 * D.duration_s; schedule(); });
+for (const id of ["truth","hyp","raw"]) $(id).onchange = schedule;
+document.addEventListener("visibilitychange", () => { last = null; schedule(); });
 const q = new URLSearchParams(location.search);  // ?t=12 starts at 12 s; &paused stops there
 fetch("demo/locate.json").then((r) => r.json()).then((d) => {
   D = d;
   if (q.has("t")) t = Math.min(D.duration_s, Math.max(0, parseFloat(q.get("t")) || 0));
-  if (q.has("paused")) { playing = false; $("play").textContent = "Play"; }
-  requestAnimationFrame(frame);
+  if (q.has("paused")) playing = false;
+  if (!playing && !q.has("t")) t = 6;
+  $("play").textContent = playing ? "Pause" : "Play";
+  schedule();
 });
 </script>
 </body>

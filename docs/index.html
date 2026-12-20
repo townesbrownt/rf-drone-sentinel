@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rf-drone-sentinel: live demo</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
   /* "Bench instrument" theme (Copper palette). Same values as scripts/theme.py SCREEN. */
   :root { --bg: #14100C; --panel: #211A14; --line: #4A3C30; --text: #F5EDE4; --muted: #B8A898;
@@ -60,23 +57,30 @@
   a { color: var(--teal); }
   a:hover { color: var(--text); }
 </style>
+<link rel="stylesheet" href="instrument.css">
 </head>
-<body>
+<body class="band">
 <main>
-  <header class="reveal">
+  <div class="topline">
+    <div class="brand"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</div>
+    <nav aria-label="Simulations">
+      <a href="index.html" aria-current="page">Band monitor</a>
+      <a href="try.html">Test bench</a>
+      <a href="locate.html">Sensor map</a>
+    </nav>
+  </div>
+  <header class="sheet">
     <div>
-      <div class="kicker">Model RF-DS · receive only · 902–928 MHz band monitor</div>
-      <h1>rf-drone-sentinel</h1>
+      <div class="kicker">01 / Simulation &nbsp; • &nbsp; Receive only</div>
+      <h1>RF Drone Sentinel</h1>
+      <p class="lede">Watch two simulated ExpressLRS links share the 902–928 MHz band with other radios. The detector draws each box when the burst ends.</p>
     </div>
-    <div class="stamp">SIMULATED BAND</div>
+    <img src="plate.svg" width="480" height="158" alt="">
   </header>
-  <p class="lede reveal">A receive-only detector watching the whole 902-928 MHz band for drone control links. This is one simulated second
-    with two ExpressLRS links hopping among LoRaWAN, smart-meter, RFID and Z-Wave traffic, played in slow motion. Each burst is boxed
-    the moment it ends, which is when the detector can first classify it. <a href="try.html">Try to beat the detector yourself</a>.</p>
 
   <div class="stage">
     <section aria-label="Waterfall" class="reveal">
-      <p class="cap">Fig. 1 — Waterfall, 250 ms window, newest at top</p>
+      <p class="cap"><span>Waterfall / 250 ms</span><span>Newest at top ↑</span></p>
       <div class="scope">
         <canvas id="wf" width="1000" height="620" role="img"
                 aria-label="Waterfall of the 902-928 MHz band over time, with detected bursts outlined"></canvas>
@@ -96,20 +100,20 @@
     <aside class="side">
       <div class="card reveal" aria-live="polite">
         <div class="k">Link status</div>
-        <div class="statusline"><span id="lamp" class="lamp" aria-hidden="true"></span><span id="status" class="status clear">Band clear</span></div>
+        <div class="statusline"><span id="lamp" class="lamp" aria-hidden="true"></span><span id="status" class="status clear">No alert</span></div>
         <div id="statusNote" class="k"></div>
       </div>
       <div class="card reveal">
-        <div class="k" style="margin-bottom: 6px">Table 1 — Detector counters</div>
+        <div class="k" style="margin-bottom: 6px">Detector counters</div>
         <div class="row"><span class="k">Scene time</span><span id="tNow">0 ms</span></div>
         <div class="row"><span class="k">Bursts detected</span><span id="nDet">0</span></div>
         <div class="row"><span class="k">Classified drone</span><span id="nDrone">0</span></div>
-        <div class="row"><span class="k">... and really drone</span><span id="nRight">-</span></div>
+        <div class="row"><span class="k">Correct drone calls</span><span id="nRight">-</span></div>
       </div>
       <div class="card legend reveal">
         <div class="k" style="margin-bottom: 4px">Key</div>
         <div><span style="border: 2px solid var(--drone)"></span>Drone (ExpressLRS) burst</div>
-        <div><span style="border: 1px solid rgba(245,237,228,0.5)"></span>Other emitter, labelled by class</div>
+        <div><span class="other"></span>Other radio · estimated class</div>
         <div><span style="border: 1px dashed var(--text)"></span>Ground truth (when shown)</div>
         <div><span style="width: 40px; background: linear-gradient(90deg, #14100C, #2F5A52, #6FB7A7, #F5EDE4)"></span>Power, 0-30 dB over noise</div>
       </div>
@@ -117,10 +121,10 @@
   </div>
 
   <footer>
-    Pipeline: 256-channel polyphase channelizer, OS-CFAR detection with hysteresis, then a packet-clock
+    A 256-channel polyphase channelizer feeds an OS-CFAR detector with hysteresis and a packet-clock
     tracker that calls a burst a drone only when its timing fits an ExpressLRS packet clock too well to be chance. An alert needs 3 drone-classified bursts on 2+ channels within 250 ms. The same channelizer runs on
-    an FPGA, bit-exact with the Python model. The drone or not-drone decision is what the detector is built for; the names on other bursts are rougher (smart meters are often
-    labelled lorawan). Signals are synthetic; nothing here transmits or decodes payloads.
+    an FPGA, bit-exact with the Python model. The drone or not-drone decision is what the detector is built for. The names on other bursts are rougher (smart meters are often
+    labelled lorawan). Signals are synthetic. Nothing here transmits or decodes payloads.
     Regenerate with <code>scripts/export_demo.py</code>. Code, measured results and design log:
     <a href="https://github.com/townesbrownt/rf-drone-sentinel">github.com/townesbrownt/rf-drone-sentinel</a>.
   </footer>
@@ -151,7 +155,7 @@
   const firstElrs = Math.min(...S.truth.filter(b => b.kind.startsWith("elrs")).map(b => b.t0));
   // Alert onsets: alerts with no earlier alert in the previous 250 ms.
   const onsets = S.alerts.filter((a, i) => i === 0 || a - S.alerts[i - 1] > 0.25);
-  let t = calm ? 0.25 : 0, playing = !calm, last = null;
+  let t = 0.25, playing = !calm && !capture, last = null, pending = 0;
 
   function draw() {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -217,7 +221,7 @@
     $("nDet").textContent = nDet; $("nDrone").textContent = nDrone;
     $("nRight").textContent = nDrone ? nRight + " (" + (100 * nRight / nDrone).toFixed(0) + "%)" : "-";
     const recent = S.alerts.some(a => a <= t && a > t - 0.25), first = S.alerts.find(a => a <= t);
-    if (say("status", recent ? "Drone control link" : "Band clear") && anime && !calm && !capture)
+    if (say("status", recent ? "Drone control link" : "No alert") && anime && !calm && !capture)
       anime.animate("#status", { opacity: [0, 1], x: [-6, 0], duration: 260, ease: "outQuad" });
     $("status").className = "status " + (recent ? "alert" : "clear");
     // Lamp: blinks twice when an alert starts (scene time, so the GIF shows it too), then stays lit.
@@ -232,13 +236,18 @@
   function frame(ts) {
     if (playing && last !== null) t += (ts - last) / 1000 * +$("speed").value;
     if (t > S.duration_s) t = 0;
-    last = ts; draw(); requestAnimationFrame(frame);
+    pending = 0; last = ts; draw();
+    schedule();
   }
-  const setPlaying = p => { playing = p; $("play").textContent = p ? "Pause" : "Play"; };
+  function schedule() {
+    if (playing && !document.hidden && !pending) pending = requestAnimationFrame(frame);
+  }
+  const setPlaying = p => { playing = p; last = null; schedule(); $("play").textContent = p ? "Pause" : "Play"; };
   $("play").onclick = () => setPlaying(!playing);
-  $("scrub").oninput = e => { t = e.target.value / 1000 * S.duration_s; setPlaying(false); };
-  setPlaying(playing);
-  requestAnimationFrame(frame);
+  $("scrub").oninput = e => { t = e.target.value / 1000 * S.duration_s; setPlaying(false); draw(); };
+  document.addEventListener("visibilitychange", () => { last = null; schedule(); });
+  $("truth").onchange = $("others").onchange = draw;
+  setPlaying(playing); draw();
   // Panels settle in once, top to bottom.
   if (anime && !calm && !capture)
     anime.animate(".reveal", { opacity: [0, 1], y: [10, 0], duration: 420, delay: anime.stagger(70), ease: "outCubic" });

@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rf-drone-sentinel: try to beat it</title>
 <meta name="description" content="Set up a simulated drone signal and see whether the detector catches it. Runs the FPGA detector's exact arithmetic in your browser.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;700&display=swap" rel="stylesheet">
 <style>
   /* "Bench instrument" theme (Copper palette). Same values as scripts/theme.py SCREEN. */
   :root { --bg: #14100C; --panel: #211A14; --line: #4A3C30; --text: #F5EDE4; --muted: #B8A898;
@@ -61,18 +58,26 @@
   footer { color: var(--muted); font-size: 12.5px; margin-top: 20px; max-width: 900px; border-top: 1px solid var(--line); padding-top: 14px; }
   a { color: var(--teal); } a:hover { color: var(--text); }
 </style>
+<link rel="stylesheet" href="instrument.css">
 </head>
-<body>
+<body class="lab">
 <main>
-  <header>
+  <div class="topline">
+    <div class="brand"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</div>
+    <nav aria-label="Simulations">
+      <a href="index.html">Band monitor</a>
+      <a href="try.html" aria-current="page">Test bench</a>
+      <a href="locate.html">Sensor map</a>
+    </nav>
+  </div>
+  <header class="sheet">
     <div>
-      <div class="kicker">Model RF-DS · receive only · 902–928 MHz band monitor</div>
-      <h1>Try to beat it</h1>
+      <div class="kicker">02 / Simulation &nbsp; • &nbsp; Receive only</div>
+      <h1>Test the detector</h1>
+      <p class="lede">Run a second of synthetic radio traffic. Change the signal or introduce a receiver fault, then replay the same scene to see what changed.</p>
     </div>
-    <div class="stamp">SIMULATED BAND</div>
+    <img src="plate.svg" width="480" height="158" alt="">
   </header>
-  <p class="lede">Set up a drone's radio link and the conditions around it, then see whether the detector catches it. Or send no drone at
-    all and try to trick it into a false alarm. Each round is one second of radio signal, made and analysed in your browser.</p>
 
   <div class="stage">
     <form id="setup" aria-label="Round settings">
@@ -83,6 +88,14 @@
           <button type="button" data-preset="town">Busy town</button>
           <button type="button" data-preset="far">Far away</button>
           <button type="button" data-preset="none">No drone</button>
+        </div>
+        <div class="faults">
+          <label for="receiver">Receiver input</label>
+          <select id="receiver"><option value="normal">Normal</option><option value="gaps">Dropped blocks</option>
+            <option value="overload">Excess gain</option></select>
+          <label for="seed">Scene seed <small>Blank for a new scene</small></label>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random">
+          <button id="reuse" type="button" disabled>Reuse last seed</button>
         </div>
         <button id="go" type="submit">Run the round</button>
       </div>
@@ -129,6 +142,7 @@
         <h2 id="head">Ready</h2>
         <p id="why">Pick a starting point or set your own, then run the round. Copper marks on the screen are packets the detector believes come from a drone.</p>
       </div>
+      <div id="diagnostics"><span id="sample">No sample yet</span><span id="quality">Waiting for input</span></div>
       <div class="scope">
         <canvas id="screen" width="528" height="480" role="img" aria-label="The detector's screen: a waterfall of the band with drone packets in copper"></canvas>
         <canvas id="truth" width="528" height="480" aria-hidden="true"></canvas>
@@ -145,6 +159,9 @@
   </div>
 
   <footer>
+    The receiver check flags a blank block or one where at least 1% of sample pairs reach a 12-bit limit.
+    Each block spans 2.048 ms. This simulation uses zero filling for gaps and a gain multiplier for overload.
+    The check runs outside the FPGA and can miss other faults. A clean reading cannot rule out a link.<br><br>
     This page runs the same integer arithmetic as the FPGA design, and an automated test compares the two number for number. The screen is
     the one the chip draws on its video output. Signals are made up in your browser with invented hop sequences: nothing here transmits,
     and no real recordings are used. An alert needs three drone packets on at least two channels within 250 ms. The detector only knows
@@ -167,7 +184,7 @@
     none: { drones: 0, mode: "random", snr: 10, loss: 0, fade: "6", traffic: 2, tsnr: 40 },
   };
   const radio = name => form.querySelector(`input[name=${name}]:checked`).value;
-  const read = () => ({ drones: +radio("drones"), mode: $("mode").value, snr: +$("snr").value, loss: $("loss").value / 100,
+  const read = () => ({ receiver: $("receiver").value, drones: +radio("drones"), mode: $("mode").value, snr: +$("snr").value, loss: $("loss").value / 100,
     kDb: $("fade").value === "" ? null : +$("fade").value, traffic: +radio("traffic"), trafficSnr: +$("tsnr").value });
   const dB = v => (v > 0 ? "+" : "") + v + " dB";
   function labels() {
@@ -200,7 +217,18 @@
 
   function say(kind, head, why) { $("head").className = kind; $("head").textContent = head; $("why").textContent = why; }
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  function quality(h) {
+    $("quality").textContent = h.blocks + " blocks · " + h.gaps + " blank · " + h.overload + " at limit";
+    $("diagnostics").classList.toggle("warning", !!(h.gaps || h.overload));
+  }
   function verdict(r, s) {
+    quality(r.health);
+    if (r.health.gaps || r.health.overload) {
+      const observation = r.caught !== null ? "A link was detected." : r.falseAlarm ? "False alert." : "No confirmed link.";
+      const advice = r.health.overload ? "Reduce receiver gain." : "Check the sample stream for gaps.";
+      say("beat", "Unreliable capture", observation + " " + advice + " No score. Reuse this seed with normal input to compare.");
+      return;
+    }
     const seen = `It recognised ${r.found} of ${plural(r.packets.length, "drone packet")}.`;
     const wrong = r.wrong ? ` It also marked ${plural(r.wrong, "burst")} as a drone by mistake${r.wrongAlerts ? ", and that repeated the alert" : ""}.` : "";
     if (r.falseAlarm) {
@@ -220,7 +248,7 @@
     $("sDet").textContent = score.det; $("sYou").textContent = score.you;
   }
 
-  function stop() { running = false; $("go").textContent = "Run the round"; }
+  function stop() { running = false; $("go").formNoValidate = false; $("go").textContent = "Run the round"; }
   function fail(text) { stop(); worker?.terminate(); worker = null; say("", "Could not run", text); }
   function start(message, settings) {
     worker?.terminate();
@@ -231,6 +259,7 @@
       if (m.error) return fail(m.error);
       if (m.picture) cv.putImageData(new ImageData(new Uint8ClampedArray(m.picture), 640, 480), -LEFT, 0);
       if (m.t) {
+        quality(m.health);
         shown.rows = m.rows;
         $("bar").style.width = Math.min(100, 100 * m.t / SECONDS) + "%";
         $("count").textContent = `${Math.min(1000, Math.round(m.t * 1e3))} ms · ${m.bursts} detections · ${m.drone} marked as drone`;
@@ -239,14 +268,20 @@
     };
     worker.postMessage(message);
   }
+  let lastSeed;
+  $("reuse").onclick = () => { $("seed").value = lastSeed; };
   form.onsubmit = e => {
     e.preventDefault();
     if (running) { stop(); worker.terminate(); worker = null; say("", "Stopped", "This round does not count."); return; }
     const settings = read();
-    running = true; $("go").textContent = "Stop"; shown = { rows: 0, packets: [] }; outline(); $("bar").style.width = 0;
+    lastSeed = $("seed").value === "" ? crypto.getRandomValues(new Uint32Array(1))[0] : Number($("seed").value);
+    $("sample").textContent = "Seed " + lastSeed + " · " + $("receiver").selectedOptions[0].textContent;
+    $("reuse").disabled = false;
+    quality({blocks: 0, gaps: 0, overload: 0});
+    running = true; $("go").formNoValidate = true; $("go").textContent = "Stop"; shown = { rows: 0, packets: [] }; outline(); $("bar").style.width = 0;
     say("", "Listening", "The detector is working through one second of signal. Copper marks are packets it believes come from a drone.");
     if ($("verdict").getBoundingClientRect().top > innerHeight * 0.6) $("verdict").scrollIntoView({ block: "start" });
-    start({ settings, seconds: SECONDS, seed: crypto.getRandomValues(new Uint32Array(1))[0] }, settings);
+    start({ settings, seconds: SECONDS, seed: lastSeed }, settings);
   };
   labels(); start(null);
 </script>

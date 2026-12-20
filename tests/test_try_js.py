@@ -139,3 +139,27 @@ def test_rfid_reader_stays_in_its_channel(tmp_path):
         return 10 * np.log10(s[abs(np.fft.fftfreq(len(x), 1 / 32e6)) > 250e3].sum() / s.sum())
 
     assert outside_db(js) == pytest.approx(outside_db(py), abs=3)
+
+
+def test_receiver_health(tmp_path):
+    from sentinel.capture import CaptureHealth
+
+    zeros = [0] * 200
+    blocks = [(zeros, zeros), (zeros, [1] * 200), ([2047] + zeros[1:], zeros),
+              ([2047] + zeros[1:], [-2048] + zeros[1:]), (zeros, [-2048, 2047] + zeros[2:])]
+    health = CaptureHealth()
+    for i, q in blocks:
+        health.push(i, q)
+    assert vars(health) == node(tmp_path, kind="health", blocks=blocks) == dict(blocks=5, gaps=1, overload=1)
+    with pytest.raises(ValueError):
+        health.push([], [])
+
+
+def test_faults_keep_same_traffic(tmp_path):
+    settings = dict(drones=1, mode="lora200", snr=15, traffic=0, trafficSnr=15, kDb=14, loss=0)
+    normal, gaps, overload = [node(tmp_path, kind="round", settings=settings | {"receiver": profile},
+                                   seconds=0.12, seed=730524, keepPackets=True) for profile in ("normal", "gaps", "overload")]
+    assert normal["packets"] and normal["packets"] == gaps["packets"] == overload["packets"]
+    assert normal["health"] == dict(blocks=59, gaps=0, overload=0)
+    assert gaps["health"]["gaps"] == 9
+    assert overload["health"]["overload"] == 59

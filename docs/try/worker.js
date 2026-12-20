@@ -1,4 +1,5 @@
 // Runs one round off the main thread: makes the signal, runs the detector on it, and posts the detector's screen.
+import { CaptureHealth, receiver } from "./health.js";
 import { Detector } from "./detector.js";
 import { Band, FC, FS, scene } from "./signals.js";
 
@@ -20,11 +21,14 @@ export function matches(b, p) {
 // Plays the round; `show(screen, seconds, bursts)` is called after every chunk. Returns the verdict's numbers.
 export function play(spec, settings, seconds, seed, show = () => {}) {
   const sent = scene(spec, settings, seconds, seed), band = new Band(spec, sent, seed), det = new Detector(spec), bursts = [];
+  const health = new CaptureHealth();
   const i = new Int16Array(CHUNK), q = new Int16Array(CHUNK), total = Math.ceil(seconds * FS / CHUNK);
   for (let n = 1; n <= total; n++) {
     band.read(i, q);
+    receiver(settings.receiver, n, i, q);
+    health.push(i, q);
     bursts.push(...det.push(i, q));
-    show(det.screen, n * CHUNK / FS, bursts);
+    show(det.screen, n * CHUNK / FS, bursts, health);
   }
   // Packets still on air when the round stops never get the chance to be recognised, so they do not count.
   const end = total * CHUNK / FS - 5 * FRAME_S;
@@ -32,7 +36,7 @@ export function play(spec, settings, seconds, seed, show = () => {}) {
   const calls = bursts.filter(b => b.drone), right = b => all.some(p => matches(b, p));
   const caught = calls.find(b => b.alert && right(b)), alarm = calls.find(b => b.alert);
   return {
-    packets, found: packets.filter(p => calls.some(b => matches(b, p))).length, wrong: calls.filter(b => !right(b)).length,
+    health, packets, found: packets.filter(p => calls.some(b => matches(b, p))).length, wrong: calls.filter(b => !right(b)).length,
     caught: caught ? (caught.closed + 1) * FRAME_S - all[0].t : null, falseAlarm: !!alarm && !caught,
     wrongAlerts: calls.filter(b => b.alert && !right(b)).length,
     others: sent.length - all.length,
@@ -50,11 +54,11 @@ if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
     const s = await load();
     if (!data) { const b = rgba(new Detector(s).screen); postMessage({ picture: b, idle: true }, [b]); return; }
     let due = 0;
-    const result = play(s, data.settings, data.seconds, data.seed, (screen, t, bursts) => {
+    const result = play(s, data.settings, data.seconds, data.seed, (screen, t, bursts, health) => {
       if (performance.now() < due && t < data.seconds) return;
       due = performance.now() + 40;  // at most 25 pictures a second
       const b = rgba(screen);
-      postMessage({ picture: b, t, lit: screen.lit, rows: screen.rows.length, bursts: bursts.length, drone: bursts.filter(x => x.drone).length }, [b]);
+      postMessage({ picture: b, t, health, lit: screen.lit, rows: screen.rows.length, bursts: bursts.length, drone: bursts.filter(x => x.drone).length }, [b]);
     });
     postMessage({ result });
   } catch (e) { postMessage({ error: String(e) }); }
