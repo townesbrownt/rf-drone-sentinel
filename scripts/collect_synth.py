@@ -29,6 +29,7 @@ def collect(top, part):
 
 def main():
     res = [collect(t, p) for t in ("pfb_channelizer", "drone_detector") for p in PARTS]
+    res.append(collect("sentinel_top", "xc7a35tcpg236-1"))  # the board with a VGA port
     Path("results/synth.json").write_text(json.dumps(res, indent=2) + "\n")
     for r in res:
         print(r)

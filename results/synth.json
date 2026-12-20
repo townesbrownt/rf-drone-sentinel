@@ -37,9 +37,9 @@
     "top": "drone_detector",
     "part": "xc7a35tcpg236-1",
     "name": "Artix-7 XC7A35T (-1)",
-    "luts": 7845.0,
+    "luts": 7882.0,
     "luts_available": 20800,
-    "registers": 4285.0,
+    "registers": 4310.0,
     "registers_available": 41600,
     "dsps": 48.0,
     "dsps_available": 90,
@@ -47,16 +47,16 @@
     "bram_tiles_available": 50,
     "vivado": "2026.2",
     "period_ns": 10.0,
-    "wns_ns": 0.383,
-    "fmax_mhz": 104.0
+    "wns_ns": 0.351,
+    "fmax_mhz": 103.6
   },
   {
     "top": "drone_detector",
     "part": "xck26-sfvc784-2LV-c",
     "name": "Kria K26 (Zynq UltraScale+, -2LV)",
-    "luts": 7917.0,
+    "luts": 7884.0,
     "luts_available": 117120,
-    "registers": 4519.0,
+    "registers": 4544.0,
     "registers_available": 234240,
     "dsps": 48.0,
     "dsps_available": 1248,
@@ -64,7 +64,24 @@
     "bram_tiles_available": 144,
     "vivado": "2026.2",
     "period_ns": 4.0,
-    "wns_ns": -0.032,
-    "fmax_mhz": 248.0
+    "wns_ns": 0.052,
+    "fmax_mhz": 253.3
+  },
+  {
+    "top": "sentinel_top",
+    "part": "xc7a35tcpg236-1",
+    "name": "Artix-7 XC7A35T (-1)",
+    "luts": 8230.0,
+    "luts_available": 20800,
+    "registers": 4566.0,
+    "registers_available": 41600,
+    "dsps": 48.0,
+    "dsps_available": 90,
+    "bram_tiles": 27.5,
+    "bram_tiles_available": 50,
+    "vivado": "2026.2",
+    "period_ns": 10.0,
+    "wns_ns": 0.139,
+    "fmax_mhz": 101.4
   }
 ]

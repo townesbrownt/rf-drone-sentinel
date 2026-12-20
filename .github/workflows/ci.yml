@@ -11,14 +11,14 @@ jobs:
       - run: uv sync --locked --python 3.13
       - run: uv run pytest -q
   rtl:
-    # Bit-exact cocotb tests of the RTL channelizer and detector in Icarus and Verilator
+    # Bit-exact cocotb tests of the RTL channelizer, detector and screen in Icarus and Verilator
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: YosysHQ/setup-oss-cad-suite@v3
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.13
-      - run: verilator --lint-only -Wall --top-module drone_detector rtl/detector_pkg.sv $(ls rtl/*.sv | grep -v _pkg)
+      - run: verilator --lint-only -Wall --top-module sentinel_top rtl/detector_pkg.sv $(ls rtl/*.sv | grep -v _pkg)
       - run: uv run pytest -q -rs tests/test_rtl.py
         env:
           REQUIRE_SIMS: "1"

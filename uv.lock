@@ -885,6 +885,7 @@ gpu = [
 dev = [
     { name = "cocotb" },
     { name = "matplotlib" },
+    { name = "pillow" },
     { name = "psutil" },
     { name = "pytest" },
 ]
@@ -902,6 +903,7 @@ provides-extras = ["gpu"]
 dev = [
     { name = "cocotb", specifier = ">=2.1.0" },
     { name = "matplotlib" },
+    { name = "pillow" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pytest" },
 ]

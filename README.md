@@ -19,7 +19,7 @@ Receive-only detector for frequency-hopping drone control links (ExpressLRS / TB
 3. CFAR energy detection and burst extraction
 4. Hop-pattern features and classifier
 5. Metrics: Pd vs SNR, false alarms per hour, confusion matrix
-6. SystemVerilog detector (channelizer, CFAR, burst extraction, packet-clock tracker), cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
+6. SystemVerilog detector (channelizer, CFAR, burst extraction, packet-clock tracker, VGA waterfall), cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
 
 See [docs/BRIEF.md](docs/BRIEF.md) for the full brief and milestones, [docs/design-log.md](docs/design-log.md) for design decisions, and [CHANGELOG.md](CHANGELOG.md) for history.
 
@@ -80,6 +80,13 @@ Per-class confusion for the learned model (per detection):
 
 With 0 false alerts in 620 s of harsh drone-free traffic, the FPGA detector's rate is below 18 per hour with 95% confidence for this simulated mix. It is still simulation: no real captures have been tested.
 
+## The FPGA draws its own screen
+![The FPGA's video output: a scrolling waterfall where drone bursts turn copper and the DRONE LINK lamp lights](docs/img/fpga_screen.gif)
+
+*Pixels from the simulated VGA port of `rtl/sentinel_top.sv`, not a rendering of the results: the demo scene's first 500 ms, about 13 times slower than real time.*
+
+`rtl/waterfall_vga.sv` turns the detector's own data into 640x480 VGA with no processor and no frame buffer. Cells covered by a drone burst switch from teal to copper once the tracker has decided, and the lamp stays lit for 250 ms after each alert. Each picture is computed as the beam moves; detector and screen together use 27.5 of the Artix-7's 50 block RAM tiles. The cocotb test compares full pictures with `sentinel.display_fx` pixel for pixel, and `scripts/film_fpga.py` checks the film's last picture the same way (0 of 307,200 pixels differ). It has not been shown on a real monitor yet.
+
 ## Fixed-point channelizer (milestone M3)
 `sentinel.fixed` is the bit-exact integer model the FPGA must match: 12-bit ADC, 18-bit coefficients, 18-bit FIR output, 18-bit radix-2 FFT with 1/2 scaling per stage, 18-bit twiddles, convergent rounding and saturation at every stage. ADC full scale sits 48 dB above the noise RMS. From `scripts/run_bitwidth_study.py`:
 
@@ -97,10 +104,11 @@ Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado 2026.
 |---|---|---|---|---|---|---|---|
 | Channelizer | Artix-7 XC7A35T (-1) | 3141 (15.1%) | 1331 | 44 (49%) | 6.5 | 100 MHz | 106 MHz |
 | Channelizer | Kria K26 (Zynq UltraScale+, -2LV) | 2934 (2.5%) | 1370 | 44 (4%) | 6.5 | 250 MHz | 254 MHz |
-| **Whole detector** | Artix-7 XC7A35T (-1) | 7845 (37.7%) | 4285 | 48 (53%) | 15.5 | 100 MHz | 104 MHz |
-| **Whole detector** | Kria K26 (Zynq UltraScale+, -2LV) | 7917 (6.8%) | 4519 | 48 (4%) | 13 | 250 MHz | 248 MHz |
+| **Whole detector** | Artix-7 XC7A35T (-1) | 7882 (37.9%) | 4310 | 48 (53%) | 15.5 | 100 MHz | 104 MHz |
+| **Whole detector** | Kria K26 (Zynq UltraScale+, -2LV) | 7884 (6.7%) | 4544 | 48 (4%) | 13 | 250 MHz | 253 MHz |
+| **Detector + VGA screen** | Artix-7 XC7A35T (-1) | 8230 (39.6%) | 4566 | 48 (53%) | 27.5 | 100 MHz | 101 MHz |
 
-One sample per clock means either Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
+One sample per clock means every Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
 
 ## Speed
 Per 0.5 s wideband scene (16 M samples at 32 MS/s), averaged over 3 benchmark scenes on a 16-thread desktop CPU, from `scripts/bench_speed.py` (`results/speed.json`; the "before" column is the same script run on commit 14edc5b, `results/speed_baseline.json`):

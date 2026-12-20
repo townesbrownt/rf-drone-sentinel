@@ -20,6 +20,7 @@ module cfar_median
   output logic               out_grow,
   output logic               out_seed,
   output logic signed [39:0] out_excess,  // power minus noise floor
+  output logic [3:0]         out_level,   // for the screen: 0-15, 1.5 dB steps from 3 dB over the floor
   output logic               out_last
 );
 
@@ -107,6 +108,8 @@ module cfar_median
   logic [4:0]  fe2;
   logic [38:0] p2, f2, p3, f3;
   logic [49:0] grow_t, seed_t;
+  logic signed [15:0] rel;           // log-like difference, 512 = 3 dB
+  logic [3:0]         lev;
 
   always_ff @(posedge clk) begin
     p1 <= win[16]; f1 <= srt[16]; k1 <= med_k; l1 <= med_last;
@@ -116,6 +119,11 @@ module cfar_median
     grow_m <= f1[9:0] * T_GROW;
     seed_m <= f1[9:0] * T_SEED;
     fe2 <= f1[14:10]; k2 <= k1; l2 <= l1;
+
+    rel <= $signed({2'b0, p1[14:10], 9'd0}) + $signed({6'd0, p1[9:0]})
+         - $signed({2'b0, f1[14:10], 9'd0}) - $signed({6'd0, f1[9:0]}) - 16'sd512;
+    lev <= rel < 0 ? 4'd0 : rel >= 16'sd4096 ? 4'd15 : rel[11:8];
+    out_level <= lev;
 
     grow_t <= 50'(grow_m) << fe2;
     seed_t <= 50'(seed_m) << fe2;

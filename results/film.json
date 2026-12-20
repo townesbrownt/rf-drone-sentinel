@@ -1,0 +1,10 @@
+{
+ "scene_seed": 500,
+ "signal_ms": 500,
+ "playback_slowdown": 12.698412698412698,
+ "pictures": 41,
+ "final_picture_pixels_checked": 307200,
+ "final_picture_mismatches": 0,
+ "alerts": 98,
+ "first_alert_ms": 55.36
+}

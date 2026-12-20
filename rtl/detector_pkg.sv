@@ -17,4 +17,8 @@ package detector_pkg;
   localparam logic [12:0] TOL = 13'd10;
   localparam logic [8:0]  MIN_HOP = 9'd5;
   localparam logic [31:0] ALERT_WINDOW = 32'd3906;
+  localparam logic [11:0] TEAL [16] = '{12'd272, 12'd289, 12'd290, 12'd290, 12'd563, 12'd579, 12'd596, 12'd869, 12'd1142, 12'd1415, 12'd1688, 12'd1978, 12'd2507, 12'd3036, 12'd3565, 12'd4078};  // RGB 4:4:4
+  localparam logic [11:0] COPPER [16] = '{12'd1057, 12'd1313, 12'd1569, 12'd1841, 12'd2097, 12'd2369, 12'd2626, 12'd2898, 12'd3155, 12'd3427, 12'd3700, 12'd3972, 12'd3989, 12'd4006, 12'd4023, 12'd4041};
+  localparam logic [11:0] C_BG = 12'd272, C_PANEL = 12'd545, C_DIM = 12'd1347, C_TEXT = 12'd3258;
+  localparam logic [11:0] C_SCAN = 12'd1978, C_DRONE = 12'd3972;
 endpackage

@@ -4,6 +4,11 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added (the FPGA's own screen)
+- `rtl/waterfall_vga.sv` and `rtl/sentinel_top.sv`: ADC samples in, 640x480 VGA picture and drone alert out, with no processor or frame buffer. Pixel-exact with the new model `sentinel.display_fx`.
+- `scripts/film_fpga.py`: records the simulated VGA port on the demo scene (`docs/img/fpga_screen.gif`) and checks the last picture against the model.
+- `drone_detector` gained spectrum-cell outputs for a display; its detection logic is unchanged.
+
 ### Added (TDOA localization, simulation)
 - `sentinel.locate`: several simulated receive-only sensors locate each ExpressLRS drone (from its telemetry bursts) and its pilot's handset (from the control bursts) by time difference of arrival. Band-limited cross-correlation refined between samples, weighted Gauss-Newton solver with honest 95% ellipses, Kalman tracks, pilot/drone labelling and pairing by packet clock.
 - `scripts/run_localization.py` -> `results/localization.json` and `docs/img/locate.png`: baseline accuracy plus sweeps over clock jitter, sensor count, pilot range and blocked paths.
@@ -19,7 +24,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - `video/`: Remotion project for a 21 s 1080p clip (title, demo waterfall, three measured results, repo link).
 
 ### Added (FPGA detector, field conditions)
-- `rtl/drone_detector.sv`: the whole detector in SystemVerilog, samples in and drone alert out, bit-exact with the new integer model `sentinel.detect_fx`. Fits an Artix-7 XC7A35T (38% of LUTs) and meets 100 MHz there; misses 250 MHz on Kria K26 by 0.03 ns.
+- `rtl/drone_detector.sv`: the whole detector in SystemVerilog, samples in and drone alert out, bit-exact with the new integer model `sentinel.detect_fx`. Fits an Artix-7 XC7A35T (38% of LUTs) and meets 100 MHz there, and 250 MHz on Kria K26 (estimated).
 - `bench.field_scene` and `sim.Multipath`, `sim.LoRaWanGateway`: clock error, jitter, lost packets, fading, multipath, strong interferers and an ELRS-like LoRaWAN gateway.
 - `scripts/run_detector.py` -> `results/detector_metrics.json`: final test on new scenes, clean and harsh. Harsh: 39 of 40 drone scenes caught, no false alerts in 620 s, 76% / 70% of bursts recognised with 1 / 2 drones (software detector: 66% / 59%).
 - Steady signals are masked so a drone packet on top of one is still recognised.

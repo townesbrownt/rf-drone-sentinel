@@ -24,6 +24,10 @@ module drone_detector #(
   output logic [2:0]  burst_mode,
   output logic        burst_drone,
   output logic        alert,
+  output logic        cell_valid,      // spectrum cells for a display, in channel order
+  output logic [7:0]  cell_k,
+  output logic [3:0]  cell_level,
+  output logic        cell_last,
   output logic        slots_full,
   output logic        overrun,
   output logic        fifo_full
@@ -50,8 +54,11 @@ module drone_detector #(
   logic signed [39:0] cf_ex;
   cfar_median u_cfar (
     .clk, .rst, .in_valid(pw_v), .in_code(pw_code), .in_k(pw_k), .in_last(pw_last),
-    .out_valid(cf_v), .out_k(cf_k), .out_grow(cf_grow), .out_seed(cf_seed), .out_excess(cf_ex), .out_last(cf_last)
+    .out_valid(cf_v), .out_k(cf_k), .out_grow(cf_grow), .out_seed(cf_seed), .out_excess(cf_ex), .out_level(cell_level), .out_last(cf_last)
   );
+  assign cell_valid = cf_v;
+  assign cell_k     = cf_k;
+  assign cell_last  = cf_last;
 
   logic        ex_v;
   logic [31:0] ex_start, ex_closed;

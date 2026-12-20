@@ -3,13 +3,17 @@
 rtl/mem/coef_p<p>.hex : FIR coefficients for tap p (256 lines, b_coef-bit two's complement)
 rtl/mem/tw_re.hex, tw_im.hex : FFT twiddles W^k, k = 0..127 (b_tw-bit two's complement)
 rtl/mem/min_hits.hex : clock tracker, hits needed for {mode, candidates} (4096 lines)
-rtl/detector_pkg.sv : the detector's constants, from sentinel.detect_fx
+rtl/mem/overlay.hex : the screen's text, 1 bit per pixel (80 lines of 20 32-bit words)
+rtl/detector_pkg.sv : constants, from sentinel.detect_fx and sentinel.display_fx
 Usage: uv run python scripts/export_roms.py
 """
 
+import matplotlib
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 from sentinel import detect_fx as d
+from sentinel import display_fx as v
 from sentinel.fixed import FxConfig, coefficients, twiddles
 
 
@@ -43,8 +47,30 @@ package detector_pkg;
   localparam logic [12:0] TOL = 13'd{d.TOL};
   localparam logic [8:0]  MIN_HOP = 9'd{d.MIN_HOP};
   localparam logic [31:0] ALERT_WINDOW = 32'd{d.WINDOW};
+  localparam logic [11:0] TEAL [16] = {arr(12, v.TEAL)};  // RGB 4:4:4
+  localparam logic [11:0] COPPER [16] = {arr(12, v.COPPER)};
+  localparam logic [11:0] C_BG = 12'd{v.BG}, C_PANEL = 12'd{v.PANEL}, C_DIM = 12'd{v.DIM}, C_TEXT = 12'd{v.TEXT};
+  localparam logic [11:0] C_SCAN = 12'd{v.LIT_SCAN}, C_DRONE = 12'd{v.LIT_DRONE};
 endpackage
 """)
+
+
+def write_overlay(path):
+    img = Image.new("1", (v.W, 80))
+    draw = ImageDraw.Draw(img)
+    draw.fontmode = "1"  # no antialiasing: the screen text is 1 bit per pixel
+    mono = lambda size, bold="": ImageFont.truetype(  # noqa: E731
+        f"{matplotlib.get_data_path()}/fonts/ttf/DejaVuSansMono{bold}.ttf", size)
+    draw.text((v.X0, 20), "RF DRONE SENTINEL", 1, mono(16, "-Bold"), anchor="lm")
+    for (a, b), label in ((v.LAMP_SCAN, "SCANNING"), (v.LAMP_DRONE, "DRONE LINK")):
+        draw.text(((a + b) // 2, sum(v.LAMP_Y) // 2), label, 1, mono(13, "-Bold"), anchor="mm")
+    for mhz in (902, 908, 915, 922, 928):
+        x = v.X0 + 2 * (mhz - 899) * 8  # 125 kHz channels, 2 pixels each
+        draw.line((x, 40, x, 45), 1)
+        draw.text((x, 54), f"{mhz}", 1, mono(12), anchor="mm")
+    draw.text((v.X0 + 256, 70), "MHz     NEWEST AT TOP, 410 ms SHOWN", 1, mono(12), anchor="mm")
+    words = np.packbits(np.array(img), axis=1).view(">u4").ravel()
+    write_hex(path, words, 32)
 
 
 def main(cfg=FxConfig()):
@@ -57,6 +83,9 @@ def main(cfg=FxConfig()):
     assert fir_shift == 12, "rtl/pfb_fir.sv hard-codes SHIFT=12; update it with the config"
     rom = d.min_hits()
     write_hex("rtl/mem/min_hits.hex", np.r_[rom, np.zeros((8 - len(rom), d.MAX_N + 1), int)].ravel(), 8)
+    write_overlay("rtl/mem/overlay.hex")
+    assert (v.W, v.X0, v.Y0, v.ROWS, v.LAMP_Y, v.LAMP_SCAN, v.LAMP_DRONE, v.HOLD) == (
+        640, 64, 40, 200, (8, 32), (376, 472), (480, 576), d.WINDOW), "fixed in rtl/waterfall_vga.sv"
     assert (d.AVG, d.MANT, d.NBHD, d.SLOTS, d.HISTORY, d.MAX_N) == (8, 10, 33, 32, 1024, 511), "fixed in the RTL"
     write_package("rtl/detector_pkg.sv")
     print(f"wrote {len(hq)} coefficient ROMs and 2 twiddle ROMs; FIR shift {fir_shift}")

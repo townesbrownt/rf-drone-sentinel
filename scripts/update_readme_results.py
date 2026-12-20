@@ -48,7 +48,7 @@ Per-class confusion for the learned model (per detection):
 
 ![Confusion matrix](docs/img/confusion.png)
 
-{detector()}{fixed_point()}"""
+{detector()}{screen()}{fixed_point()}"""
 
 
 def detector():
@@ -76,6 +76,19 @@ With {f['false_alert_episodes']} false alerts in {f['drone_free_seconds']:.0f} s
 """
 
 
+def screen():
+    m = json.load(open("results/film.json"))
+    s = next(r for r in json.load(open("results/synth.json")) if r["top"] == "sentinel_top")
+    return f"""## The FPGA draws its own screen
+![The FPGA's video output: a scrolling waterfall where drone bursts turn copper and the DRONE LINK lamp lights](docs/img/fpga_screen.gif)
+
+*Pixels from the simulated VGA port of `rtl/sentinel_top.sv`, not a rendering of the results: the demo scene's first {m['signal_ms']:g} ms, about {m['playback_slowdown']:.0f} times slower than real time.*
+
+`rtl/waterfall_vga.sv` turns the detector's own data into 640x480 VGA with no processor and no frame buffer. Cells covered by a drone burst switch from teal to copper once the tracker has decided, and the lamp stays lit for 250 ms after each alert. Each picture is computed as the beam moves; detector and screen together use {s['bram_tiles']:g} of the Artix-7's {s['bram_tiles_available']} block RAM tiles. The cocotb test compares full pictures with `sentinel.display_fx` pixel for pixel, and `scripts/film_fpga.py` checks the film's last picture the same way ({m['final_picture_mismatches']} of {m['final_picture_pixels_checked']:,} pixels differ). It has not been shown on a real monitor yet.
+
+"""
+
+
 def fixed_point():
     b = json.load(open("results/bitwidth.json"))
     c = b["chosen"]
@@ -94,7 +107,8 @@ def fixed_point():
 
 def rtl():
     synth = json.load(open("results/synth.json"))
-    names = dict(pfb_channelizer="Channelizer", drone_detector="**Whole detector**")
+    names = dict(pfb_channelizer="Channelizer", drone_detector="**Whole detector**",
+                 sentinel_top="**Detector + VGA screen**")
     rows = "".join(
         f"| {names[r['top']]} | {r['name']} | {r['luts']:.0f} ({100 * r['luts'] / r['luts_available']:.1f}%) "
         f"| {r['registers']:.0f} | {r['dsps']:.0f} ({100 * r['dsps'] / r['dsps_available']:.0f}%) "
@@ -108,7 +122,7 @@ Post-route, out-of-context results from `scripts/vivado_synth.tcl` (Vivado {synt
 | Design | Part | LUTs | Registers | DSPs | BRAM tiles | Target clock | Est. max clock |
 |---|---|---|---|---|---|---|---|
 {rows}
-One sample per clock means either Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
+One sample per clock means every Artix-7 build covers the 32 MS/s wideband mode with about 3x margin.
 
 """
 

@@ -12,6 +12,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge
 
 from sentinel import detect_fx as d
+from sentinel.display_fx import levels
 from sentinel.fixed import FxConfig, channelize_fx, quantize_input
 from sentinel.sim import ElrsLink, LoRaWanNode, RfidReader, render
 
@@ -84,6 +85,7 @@ async def samples_to_alert_match_model(dut):
     dut.rst.value = 0
     await RisingEdge(dut.clk)
     got = collect(dut, ["burst_start", "burst_len", "burst_lo", "burst_hi", "burst_mode", "burst_drone", "alert"], dut.burst_valid)
+    screen = collect(dut, ["cell_k", "cell_level", "cell_last"], dut.cell_valid)
     dut.s_axis_tvalid.value = 1
     gap = np.random.default_rng(6).random(len(words)) < 0.1
     gap[: len(words) // 2] = False
@@ -101,6 +103,10 @@ async def samples_to_alert_match_model(dut):
     last = len(i) // 256 // 8 - 2
     compare(got, want[: len(got)])
     assert len(got) >= sum(b.closed < last for b in bs)
+    p, f, *_ = d.cells(*channelize_fx(i, q, CFG))
+    want = [(k, int(x), int(k == 255)) for row in levels(p, f) for k, x in enumerate(row)]
+    assert len(screen) >= last * 256 and screen == want[: len(screen)], "spectrum cells for the screen"
+    assert len({x for _, x, _ in want}) == 16, "scene must use every brightness"
     assert not (dut.overrun.value or dut.fifo_full.value or dut.slots_full.value)
     dut._log.info(f"{len(got)} bursts bit-exact, {sum(g[5] for g in got)} drone, {sum(g[6] for g in got)} alerts")
 
