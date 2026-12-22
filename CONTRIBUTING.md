@@ -8,8 +8,9 @@ Start with the [working demos and scope](README.md). The [original brief](docs/B
 | --- | --- | --- |
 | Signal and detector behavior | [Python reference](src/sentinel/) | [Software tests](tests/) |
 | FPGA logic | [RTL](rtl/) and [ROM export](scripts/export_roms.py) | [Hardware benches](tb/) and [simulator selection](tests/test_rtl.py) |
-| Interactive replay | [Test bench](docs/try.html) and [worker modules](docs/try/) | [Browser parity tests](tests/test_try_js.py) and [pipeline benchmark](scripts/bench_pipeline.mjs) |
-| Flight tracks | [Scenario data exporter](scripts/export_locate_demo.py), [state](docs/tracks.mjs) and [view](docs/tracks-view.mjs) | [Scenario checks](tests/tracks.mjs) and [browser checks](scripts/check_map.mjs) |
+| Pages and style | [One stylesheet](docs/sentinel.css) and [shared modules](docs/app/) | [Browser checks](scripts/check_site.mjs) and [page tests](tests/test_site.py) |
+| Browser detector | [Worker modules](docs/try/) | [Browser parity tests](tests/test_try_js.py) and [pipeline benchmark](scripts/bench_pipeline.mjs) |
+| Flight tracks | [Scenario data exporter](scripts/export_locate_demo.py), [state](docs/app/replay.js) and [view](docs/app/map.js) | [Scenario checks](tests/tracks.mjs) |
 | Evidence | [Stored result files](results/) and [figure scripts](scripts/) | [Generated README section](scripts/update_readme_results.py) and [figure tests](tests/test_figures.py) |
 
 ## Verify a change
@@ -23,6 +24,16 @@ uv run python scripts/health.py -- uv run pytest -q -rs
 ```
 
 Check the skip summary. Icarus and Verilator run separately in CI. A passing software run alone does not verify the RTL. [Setup checks](docs/receiver-setup.md) cover offline playback and example observations. Use the resource guard for long local jobs and benchmarks.
+
+## Change or add a page
+
+The pages share one design. Reuse it before adding to it:
+
+- **Two surfaces.** The page itself is a paper sheet. Anything the receiver would show goes on a dark `.screen`. Take colors from the variables in [`sentinel.css`](docs/sentinel.css), never from a page.
+- **Shared parts.** [`page.js`](docs/app/page.js) has the helpers, [`player.js`](docs/app/player.js) runs playback, [`evidence.js`](docs/app/evidence.js) works out why a burst was called, and [`packet-clock.js`](docs/app/packet-clock.js) draws the dial.
+- **One menu.** It follows a signal through the project. A new page joins the menu on every page, the packer and the browser checks.
+
+With Chrome installed and `playwright-core` in some folder, serve `docs/` and run `node scripts/check_site.mjs http://127.0.0.1:8000/ FOLDER`. It opens every page at 1280, 390 and 320 pixels wide. Run it again on the packed copy to check offline use. CI runs both.
 
 ## Preserve evidence
 

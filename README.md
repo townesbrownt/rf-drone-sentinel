@@ -4,22 +4,23 @@
 
 [![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
 
-*Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
+*Simulated band, first 0.6 s at about 1/20 speed. On the packet clock, one turn is one packet interval, so a drone link lines up like a clock hand while other radios scatter. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
 
 A receive-only engineering project that tests whether a simulated radio link can be recognized in a crowded band. The same signal-processing design runs in Python, a browser and SystemVerilog simulation.
 
 **Current status** · The FPGA design has been simulated and synthesized. No physical board or field accuracy has been verified. The map uses synthetic positions. A detection alone cannot establish aircraft identity, intent or flight mode.
 
-[Band monitor](https://townesbrownt.github.io/rf-drone-sentinel/) · [Test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html) · [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) · [Test runs](https://github.com/townesbrownt/rf-drone-sentinel/actions/workflows/ci.yml)
+[Monitor](https://townesbrownt.github.io/rf-drone-sentinel/) · [Test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html) · [Receiver checks](https://townesbrownt.github.io/rf-drone-sentinel/checks.html) · [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) · [Response drill](https://townesbrownt.github.io/rf-drone-sentinel/response.html) · [Test runs](https://github.com/townesbrownt/rf-drone-sentinel/actions/workflows/ci.yml)
 
 ## Start here
 
 | Goal | Where to start |
 | --- | --- |
-| Try the demo | Open the test bench. Reuse a seed and compare normal input with dropped blocks. |
-| Test recovery | Run the [virtual receiver checks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#acceptance) and save a JSON report. |
-| Practice a safety response | Compare conflicting reports in the [protective response exercise](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#response-review). |
-| Run offline | Run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup guide](docs/receiver-setup.md). |
+| See the idea | Open the [monitor](https://townesbrownt.github.io/rf-drone-sentinel/) and select any burst to see why it was or wasn't called a drone. |
+| Try to beat it | Hide a drone in the [test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html), rewind the round and ask about any burst. **Find its limit** measures how weak the signal can get. |
+| Test recovery | Run the [receiver checks](https://townesbrownt.github.io/rf-drone-sentinel/checks.html) and save a JSON report. |
+| Practice a safety response | Compare conflicting reports in the [response drill](https://townesbrownt.github.io/rf-drone-sentinel/response.html). |
+| Run offline | Run `python scripts/pack_site.py` and open `build/sentinel-offline/index.html`. All five pages work, including the live test bench. See the [setup guide](docs/receiver-setup.md). |
 | Understand the implementation | [Signal path](#pipeline) · [Python model](src/sentinel/) · [FPGA top level](rtl/sentinel_top.sv) · [Browser worker](docs/try/worker.js) |
 | Check the evidence | [Measured and simulated results](#evidence) · [Stored results](results/) · [Verification guide](CONTRIBUTING.md) |
 | Pick the project back up | [Handoff](docs/HANDOFF.md): current state, open items and what to watch for |
@@ -35,7 +36,7 @@ From the repository root, serve the demos with Python. The browser loads the inc
 python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-Open [the local monitor](http://127.0.0.1:8000/), [test bench](http://127.0.0.1:8000/try.html) or [flight tracks](http://127.0.0.1:8000/locate.html). For development, see [dependencies and tests](CONTRIBUTING.md).
+Open [the local monitor](http://127.0.0.1:8000/). The other pages are in its menu. For development, see [dependencies and tests](CONTRIBUTING.md).
 
 The quality check runs outside the FPGA. It recognizes zero-filled blocks and frequent samples at the converter limits. A clean result cannot rule out lost samples, other interference or a link. [Receiver checks and replay tests](tests/test_try_js.py) cover the simulated faults.
 
@@ -174,7 +175,7 @@ The detection chain (channelizer + detection + drone decision) now processes 2.9
 
 ## Locating drones and pilots (TDOA, simulation)
 
-Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) to compare active links, a telemetry gap, a silent simulated flight and a single receiver. Turn on ground truth to see what radio observations miss. The replay cannot determine whether an aircraft is autonomous. For a portable copy run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup and acceptance checks](docs/receiver-setup.md).
+Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) to compare active links, a telemetry gap, a silent simulated flight and a single receiver. Turn on ground truth to see what radio observations miss. The replay cannot determine whether an aircraft is autonomous. The packet clock beside the map shows why a drone and a handset are paired. See the [setup and acceptance checks](docs/receiver-setup.md).
 
 **Everything in this section is simulated**: sensor sites, radios, propagation, receiver noise and clock errors. No real captures.
 

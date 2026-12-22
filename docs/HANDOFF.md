@@ -2,14 +2,15 @@
 
 Read this first when picking the project back up. It covers where things stand, what is still open and what to watch for. Reasons for past decisions are in the [design log](design-log.md), and the full history is in the [changelog](../CHANGELOG.md).
 
-**State as of 22 December 2026, at commit [`876b44f`](https://github.com/townesbrownt/rf-drone-sentinel/commit/876b44f4a3004c72621daa6ab60a09282317cdc7).** Update this file when the state or the open list changes.
+**State as of 22 December 2026, after the five demo pages were unified.** Update this file when the state or the open list changes.
 
 ## Where it stands
 
 - Milestones M1 to M5 in the [brief](BRIEF.md) are complete, along with the full FPGA detector, the VGA waterfall, the browser test bench and the simulated location study.
 - The latest round, called M6 in the design log, added virtual receiver checks and the protective response exercise. The brief itself still ends at M5.
+- The latest pass rebuilt the demo pages as one site with one stylesheet and added the packet clock, burst explanations, rewind, the limit sweep and a full offline copy. Detector decisions, FPGA logic and stored results did not change.
 - No next build phase has been chosen.
-- [CI for `876b44f`](https://github.com/townesbrownt/rf-drone-sentinel/actions/runs/50944454487) passed: 97 software tests, and 13 hardware checks covering Icarus and Verilator.
+- [CI for `876b44f`](https://github.com/townesbrownt/rf-drone-sentinel/actions/runs/50944454487), the last run before that pass, succeeded: 97 software tests, and 13 hardware checks covering Icarus and Verilator. [Newer runs](https://github.com/townesbrownt/rf-drone-sentinel/actions/workflows/ci.yml) also check every page in Chrome.
 - **Everything is simulated.** No physical board, monitor, radio capture or thermal behavior has been tested. FPGA clock speeds are post-route estimates.
 
 ## What changed after the "Try to beat it" demo
@@ -23,7 +24,8 @@ The FPGA logic, detector settings and stored results are unchanged since [`e477d
 | `bb7d951` `92fa9d2` `7e4ac2e` | Sped up the browser simulation: reused buffers, a WebAssembly SIMD channelizer with a JavaScript fallback, and signal generation in parallel with detection. |
 | `fdd34d4` | Added map scenarios for missing observations, a portable offline map, and a check that the hardware tests really ran. |
 | `eeadf06` `876b44f` | Added the protective response exercise and the virtual receiver checks. |
-| `0918e6e` | Reorganized the README and added the [developer guide](../CONTRIBUTING.md). |
+| `0918e6e` `26a66a9` | Reorganized the README and added the [developer guide](../CONTRIBUTING.md) and this handoff. |
+| After `26a66a9` | Unified the pages. The [design log](design-log.md) has the reasons under "One instrument, five pages". |
 
 ## Follow a sample through the code
 
@@ -34,7 +36,7 @@ The FPGA logic, detector settings and stored results are unchanged since [`e477d
 | Fixed-point specification | [`fixed.py`](../src/sentinel/fixed.py) models the 12-bit input and 18-bit arithmetic. [`detect_fx.py`](../src/sentinel/detect_fx.py) is the streaming detector. [`display_fx.py`](../src/sentinel/display_fx.py) specifies the screen's pixels. |
 | FPGA | [`pfb_channelizer.sv`](../rtl/pfb_channelizer.sv), then [`drone_detector.sv`](../rtl/drone_detector.sv), then [`sentinel_top.sv`](../rtl/sentinel_top.sv), which adds the VGA waterfall. Input may have gaps. Nothing downstream can apply back-pressure. |
 | Generated constants | [`export_roms.py`](../scripts/export_roms.py) writes the FPGA memory images, the SystemVerilog package and the browser constants. Change the Python specification first, then review the generated diff. |
-| Demos | [`index.html`](index.html) replays a stored run. [`try.html`](try.html) runs the integer detector in a worker, with its own simpler signal simulator. [`locate.html`](locate.html) replays the simulated location study from [`locate.py`](../src/sentinel/locate.py). |
+| Demos | [`index.html`](index.html) replays a stored run. [`try.html`](try.html) runs the integer detector in a worker, with its own simpler signal simulator. [`checks.html`](checks.html) feeds faults to a virtual receiver. [`locate.html`](locate.html) replays the simulated location study from [`locate.py`](../src/sentinel/locate.py). [`response.html`](response.html) is a scripted exercise. They share [`sentinel.css`](sentinel.css) and the modules in [`app/`](app/). |
 
 The floating-point and FPGA detectors extract bursts and raise alerts differently, so score each one on its own output. "Bit-exact" means the detector gives identical output for identical input samples. It does not cover the browser's signal simulator.
 
@@ -61,6 +63,7 @@ The floating-point and FPGA detectors extract bursts and raise alerts differentl
 - **Protect the PC.** Run long jobs and benchmarks through [`health.py`](../scripts/health.py).
 - **Use fresh seeds after retuning.** These are already used, so keep them only for reproducing results: 100–119, 200–239, 1000–1119, 2000–2059, 3000–3149, 5000–5059, 6000–6299, 7000–7059 and 8000–8299. Seed 500 is the demo.
 - **Clear stale caches.** Files in `results/cache/` (`scene_*` and `detector_*`) do not record the code version. Delete the affected ones when the simulator, signal processing or detector changes.
+- **Keep the pages in step.** Read "Change or add a page" in the [developer guide](../CONTRIBUTING.md) first. After changing how the monitor looks, re-record the README demo with [`make_demo_gif.py`](../scripts/make_demo_gif.py).
 - **Name the top level for synthesis.** [`vivado_synth.tcl`](../scripts/vivado_synth.tcl) builds the channelizer by default.
 - **Rebuilding the SIMD channelizer** needs Zig 0.13.0 and [`build_channel.py`](../scripts/build_channel.py).
 - **Keep the scope.** The project only receives. A detection is not evidence of identity or intent.

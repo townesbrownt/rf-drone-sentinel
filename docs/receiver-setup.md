@@ -2,7 +2,9 @@
 
 ## Run a portable demonstration
 
-Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) or run `python scripts/pack_map.py` from the repository. Open `build/Sentinel-map.html` in a browser. The single file contains the map, example observations, and controls. It works offline. Navigation to the other demos and documentation requires a connection.
+Use the [online demos](https://townesbrownt.github.io/rf-drone-sentinel/), or run `python scripts/pack_site.py` from the repository and open `build/sentinel-offline/index.html`. The folder holds all five pages with their data, fonts and code inside them. It needs no server or connection, and the test bench still runs live. Links to the documentation require a connection.
+
+On [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html), choose each scenario:
 
 | Test | What you should see |
 | --- | --- |
@@ -15,7 +17,7 @@ The scenarios filter saved observations. They do not rerun the tracker or demons
 
 ## Test the virtual receiver
 
-Select **Run checks** in [Receiver acceptance tests](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#acceptance). Expand a row to compare the expected and observed states. Save JSON for a repeatable record. For the same checks with Node.js, run `node scripts/acceptance.mjs` from the repository root. A failed case returns a nonzero exit code.
+Open [Receiver checks](https://townesbrownt.github.io/rf-drone-sentinel/checks.html) and select **Run checks**. Each row lists the states the receiver reported, in order. Select **Save report** for a repeatable record. For the same checks with Node.js, run `node scripts/acceptance.mjs` from the repository root. A failed case returns a nonzero exit code.
 
 The fixture supplies 100 sample pairs every 100 ms of virtual time. A disconnect clears readiness. Reconnection starts a new session and two consecutive good blocks are required. A clock offset over 50 ms rejects a block. At 500 ms without input, the last good reading expires. These thresholds apply only to this exercise.
 
@@ -23,7 +25,7 @@ The continuous case advances through 360,000 blocks. It verifies the order and s
 
 ## Practice protective response
 
-Open the [exercise](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#response-review). Choose an official warning, then switch between a quiet radio and a missing feed. The response should still follow the warning. Change the human input to unassessed and choose agreeing reports. The exercise should still leave intent unknown. Expand **Practice an incident report** to save a local text example. Nothing is dispatched.
+Open the [response drill](https://townesbrownt.github.io/rf-drone-sentinel/response.html). Choose an official warning, then switch between a quiet radio and a missing feed. The response should still follow the warning. Change the human input to unassessed and choose agreeing reports. The exercise should still leave intent unknown. Select **Save practice record** to keep a local text example. Nothing is dispatched.
 
 ## Before buying a board
 
@@ -37,4 +39,4 @@ The existing FPGA design expects 12-bit complex samples at 32 MS/s. It models a 
 
 Confirm the model and configuration with its owner. [FAA Remote ID guidance](https://www.faa.gov/uas/getting_started/remote_id) distinguishes a standard aircraft's control station report from an add-on module's takeoff report. Neither is a measurement by this simulated sensor network. Radio silence can result from missing coverage, interference or an absent transmission. It does not establish autonomous flight. Multiple transmitters can also belong to one aircraft. Keep unknowns explicit.
 
-For a reproducible comparison record the preset, simulation time, whether truth was displayed and which tracks had fresh fixes. Run `node tests/tracks.mjs` for the observation checks or `node scripts/check_map.mjs BASE_URL TOOLKIT_DIRECTORY` with Chrome and playwright-core for the interface checks. Follow the hardware guard rules in the development workspace.
+For a reproducible comparison record the preset, simulation time, whether truth was displayed and which tracks had fresh fixes. Run `node tests/tracks.mjs` for the observation checks or `node scripts/check_site.mjs BASE_URL TOOLKIT_DIRECTORY` with Chrome and playwright-core for the interface checks. Follow the hardware guard rules in the development workspace.
