@@ -272,3 +272,7 @@ A report with zero failures could also contain only skips. The FPGA regression n
 ## 2026-12-21 · Separate reports from safety decisions
 
 A camera description, sound and radio activity can disagree or come from unrelated sources. The review exercise uses scripted text only, independent of the position replay. Incident severity comes exclusively from a simulated human report. A sensor outage cannot suppress an official warning and coincident observations cannot establish intent. The browser check exercises every pairing of report and incident. The page takes no external action. See the [FAA overview](https://www.faa.gov/airports/new_entrants/uas_detection_mitigation_response) for the distinction between detection and intent.
+
+## 2026-12-21 · Repository navigation
+
+Keep the current capabilities and limitations at the top of the README and link each component to its checks in the [developer guide](../CONTRIBUTING.md). Keeping the existing paths preserves the generated tables, figure links and demo URLs. Moving working files into new folders would have coupled a documentation change to deployment. The changelog records what changed. Readers can use the current guide without reconstructing the implementation from that history.

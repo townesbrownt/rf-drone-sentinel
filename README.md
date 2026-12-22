@@ -1,37 +1,54 @@
-# rf-drone-sentinel
+# RF Drone Sentinel
 
-**Small drones are cheap, everywhere, and hard to spot. RF Drone Sentinel listens for them.** Most hobby and racing drones are flown over a radio link that hides in a crowded public band, sharing the airwaves with smart meters, toll-tag readers and countless connected gadgets. This project picks out the telltale rhythm of a drone's control signal from all that background chatter and raises an alert within a fraction of a second, while staying completely silent itself: it only listens and never transmits. The whole detector fits on a single low-cost chip, so it could live in a small, low-power sensor near an airport, a stadium or a base, and the simulated sensor network estimates the positions of an aircraft transmitter and a pilot’s handset. It has been built and tested end to end in simulation, and every result below can be re-run from the code in this repo.
+A receive-only engineering project that tests whether a simulated radio link can be recognized in a crowded band. The same signal-processing design runs in Python, a browser and SystemVerilog simulation.
 
-Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs as a complete FPGA design, radio samples in and drone alert out, verified bit-exact against a Python model in simulation.
+**Current status** · The FPGA design has been simulated and synthesized. No physical board or field accuracy has been verified. The map uses synthetic positions. A detection alone cannot establish aircraft identity, intent or flight mode.
+
+[Band monitor](https://townesbrownt.github.io/rf-drone-sentinel/) · [Test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html) · [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) · [Test runs](https://github.com/townesbrownt/rf-drone-sentinel/actions/workflows/ci.yml)
+
+## Start here
+
+| Goal | Where to start |
+| --- | --- |
+| Try the demo | Open the test bench. Reuse a seed and compare normal input with dropped blocks. |
+| Run offline | Run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup guide](docs/receiver-setup.md). |
+| Understand the implementation | [Signal path](#pipeline) · [Python model](src/sentinel/) · [FPGA top level](rtl/sentinel_top.sv) · [Browser worker](docs/try/worker.js) |
+| Check the evidence | [Measured and simulated results](#evidence) · [Stored results](results/) · [Verification guide](CONTRIBUTING.md) |
+| Find a design decision | [Design log](docs/design-log.md) · [Specification sources](docs/verified-specs.md) · [Changelog](CHANGELOG.md) |
 
 [![Simulated band monitor with two links, a waterfall, a link alert and burst counters](docs/img/monitor.png)](https://townesbrownt.github.io/rf-drone-sentinel/)
 
-[Band monitor](https://townesbrownt.github.io/rf-drone-sentinel/) · [Test bench](https://townesbrownt.github.io/rf-drone-sentinel/try.html) · [Simulated sensor map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) · [Original slow-motion recording](docs/img/demo.gif)
+## Quick start
 
-**Try a receiver fault.** On the test bench, run a normal capture, select **Reuse last seed**, then select **Dropped blocks** or **Excess gain** without changing the traffic. The same packets reach a different simulated receiver. The screen keeps reporting the detector's decisions. A damaged capture gets a warning and no score, even if the detector saw a link.
+From the repository root, serve the demos with Python. The browser loads the included sample data.
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+Open [the local monitor](http://127.0.0.1:8000/), [test bench](http://127.0.0.1:8000/try.html) or [flight tracks](http://127.0.0.1:8000/locate.html). For development, see [dependencies and tests](CONTRIBUTING.md).
 
 The quality check runs outside the FPGA. It recognizes zero-filled blocks and frequent samples at the converter limits. A clean result cannot rule out lost samples, other interference or a link. [Receiver checks and replay tests](tests/test_try_js.py) cover the simulated faults.
 
-**Run locally** with `python -m http.server 8000 --bind 127.0.0.1 --directory docs` from this folder. Open [the local monitor](http://127.0.0.1:8000/). The demos include their own fonts, artwork and signal data. To reproduce the image above with Chrome and playwright-core, run `uv run python scripts/health.py -- node scripts/capture_preview.mjs` while the server is running.
-
-**Python performance.** On one Windows workstation, tracking 200 extracted candidates on a simulated packet clock fell from 200.55 to 1.04 ms with a warm table. Matching 800 calls against 1,000 synthetic labels fell from 300.08 to 1.13 ms. Across 20,000 sparse candidates the peak Python allocations traced during tracking fell from 2,287,808 to 142,784 bytes. The generator excluded input and output lists. The median times measure two separate software stages. They exclude waveform generation, channelization and hardware. Reproduce with `uv run python scripts/health.py -- uv run python scripts/bench_tracking.py`. The script checks both outputs against the previous algorithms.
-
-> Status: simulation pipeline, fixed-point model, complete FPGA detector (simulated and synthesized, not yet run on a board) and demo page working. **[Live demo](https://townesbrownt.github.io/rf-drone-sentinel/)**. Every number here comes from a script in this repo that anyone can re-run.
-
 ## Scope
-- Detection and characterization only. Nothing here transmits, jams, or decodes control payloads.
-- Signals are synthetic first (simulation phase), real RTL-SDR captures later.
-- Honest limit: fiber-optic-guided drones emit no RF, so RF detection is one sensor layer, not a complete counter-drone answer.
+
+- Synthetic signals model a slice of the US 902–928 MHz band. Other bands and silent aircraft can fall outside the available evidence.
+- The public demo never transmits or decodes control payloads. Its scripted safety exercise takes no external action.
+- A handset estimate describes a transmitter. It cannot identify a person.
 
 ## Pipeline
-1. Band scene simulator (NumPy): LoRa / FSK hoppers, confusers, noise, ground-truth labels
-2. Polyphase filter-bank channelizer (float, then fixed point)
-3. CFAR energy detection and burst extraction
-4. Hop-pattern features and classifier
-5. Metrics: Pd vs SNR, false alarms per hour, confusion matrix
-6. SystemVerilog detector (channelizer, CFAR, burst extraction, packet-clock tracker, VGA waterfall), cocotb bit-exact tests, Vivado synthesis (Kria K26 / Artix-7)
 
-See [docs/BRIEF.md](docs/BRIEF.md) for the full brief and milestones, [docs/design-log.md](docs/design-log.md) for design decisions, and [CHANGELOG.md](CHANGELOG.md) for history.
+1. The [simulator](src/sentinel/sim/) generates labeled traffic, interference and noise.
+2. The [fixed-point reference](src/sentinel/fixed.py) separates channels. The [detector](src/sentinel/detect_fx.py) extracts bursts and checks packet timing.
+3. [SystemVerilog](rtl/) implements the detector and display. [Hardware testbenches](tb/) compare outputs with the reference.
+4. The [browser](docs/try/) runs the sample generator and detector in parallel. [Flight tracks](docs/locate.html) is a separate replay of simulated receiver estimates.
+
+## Evidence
+
+The tables below cover distinct workloads. Browser wall time, simulated detection delay and synthesized clock estimates answer different questions. [Reproduction instructions](#reproduce-the-results) describe how to regenerate the figures.
+
+<details>
+<summary>Signal processing, detector comparisons and FPGA resource tables</summary>
 
 ## Simulator (milestone M1)
 Two simulated drone links (ELRS 200 Hz LoRa and 1000 Hz GFSK) among LoRaWAN, RFID, smart-meter and Z-Wave traffic, with ground-truth boxes. Regenerate with `uv run python scripts/plot_scene.py`.
@@ -139,13 +156,20 @@ The detection chain (channelizer + detection + drone decision) now processes 2.9
 
 <!-- results:end -->
 
+**Python performance.** On one Windows workstation, tracking 200 extracted candidates on a simulated packet clock fell from 200.55 to 1.04 ms with a warm table. Matching 800 calls against 1,000 synthetic labels fell from 300.08 to 1.13 ms. Across 20,000 sparse candidates the peak Python allocations traced during tracking fell from 2,287,808 to 142,784 bytes. The generator excluded input and output lists. The median times measure two separate software stages. They exclude waveform generation, channelization and hardware. Reproduce with `uv run python scripts/health.py -- uv run python scripts/bench_tracking.py`. The script checks both outputs against the previous algorithms.
+
+</details>
+
+<details>
+<summary>Location simulation, uncertainty and limitations</summary>
+
 ## Locating drones and pilots (TDOA, simulation)
 
 Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) to compare active links, a telemetry gap, a silent simulated flight and a single receiver. Turn on ground truth to see what radio observations miss. The replay cannot determine whether an aircraft is autonomous. For a portable copy run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup and acceptance checks](docs/receiver-setup.md).
 
 **Everything in this section is simulated**: sensor sites, radios, propagation, receiver noise and clock errors. No real captures.
 
-Several receive-only sensors at known places hear the same ExpressLRS burst a few microseconds apart. Cross-correlating their snippets gives the time differences of arrival (TDOA); each difference puts the transmitter on a hyperbola, and the hyperbolas cross at the transmitter. One link gives away two places: the pilot's handset sends almost every packet, and the drone answers in the telemetry slots. Telemetry always lands on its own handset's packet clock, which pairs each drone with its pilot. Code: `sentinel.locate`; **[animated map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html)**.
+Several receive-only sensors at known places hear the same ExpressLRS burst a few microseconds apart. Cross-correlating their snippets gives the time differences of arrival (TDOA); each difference puts the transmitter on a hyperbola, and the hyperbolas cross at the transmitter. In the simulation, a link can contain two transmitters. The pilot's handset sends almost every packet, and the drone answers in the telemetry slots. Simulated telemetry lands on its own handset's packet clock, which pairs each drone with its pilot. Code: `sentinel.locate`; **[animated map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html)**.
 
 ![Simulated TDOA map: five sensors, two pilots located to a few metres, two drone tracks](docs/img/locate.png)
 
@@ -182,11 +206,13 @@ What drives the error (one 200 Hz link, 4 s; the drone figures rest on 12 fixes 
 
 Limits: clock sync and blocked paths dominate, as the tables show. Real multipath is worse than this simple late-arrival model, and a standing pilot's error from it is a bias that averaging does not remove. Sensor positions are assumed exact. Masts 15-60 m high cannot measure altitude, so only horizontal position is reported. A drone with telemetry turned off sends nothing to locate on this link (its video transmitter would be another emitter, not modelled). Bursts are simulated per sensor at 2 MS/s around the burst; a real sensor would cut the snippet from its channelizer bins and send it to a central node.
 
-## Quick start
-```
-uv sync
-uv run pytest
-```
+</details>
+
+## Reproduce the results
+
+<details>
+<summary>Long-running experiments and figure generation</summary>
+
 Regenerate every result (about 75 minutes, nearly all of it the two long false-alert tests; on a personal PC wrap each heavy command in `uv run python scripts/health.py -- ...`; scenes run in parallel processes and are cached in `results/cache/`):
 ```
 uv run python scripts/run_detection_metrics.py
@@ -199,3 +225,7 @@ uv run python scripts/run_localization.py      # TDOA map and tables, about 2.5 
 uv run python scripts/export_locate_demo.py    # data for docs/locate.html, about 1.5 minutes
 ```
 Every figure is drawn from the stored results in the project's one visual theme (`scripts/theme.py`); to redraw them without re-running anything: `uv run python scripts/make_figures.py`. The demo GIF is recorded from the live page by `scripts/make_demo_gif.py`.
+
+</details>
+
+The [original project brief](docs/BRIEF.md) records the initial goals. Use the current status above for what has actually been verified.

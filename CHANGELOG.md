@@ -7,6 +7,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ### Verification
 - Check active hardware test names for each simulation so empty or skipped runs cannot pass as coverage.
 
+### Documentation
+- Added a README navigation table and a [developer guide](CONTRIBUTING.md) that pairs implementation files with the checks for each component.
+
 ### Safety exercise
 - Added scripted radio, camera and sound reports with a separate human incident selector. No real sensor or response system is connected.
 
