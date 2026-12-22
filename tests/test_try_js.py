@@ -175,3 +175,7 @@ def test_simd_channelizer():
 
 def test_buffered_pipeline():
     subprocess.run(["node", str(Path(__file__).with_name("pipeline.mjs"))], check=True)
+
+
+def test_map_replay():
+    subprocess.run(["node", str(Path(__file__).with_name("tracks.mjs"))], check=True)

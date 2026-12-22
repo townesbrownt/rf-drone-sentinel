@@ -256,3 +256,15 @@ Transfer four pairs of 65,536 signed 16-bit I/Q samples back and forth. The queu
 Run `node scripts/bench_pipeline.mjs BASE_URL TOOLKIT_DIRECTORY` under the hardware guard with docs/ served over HTTP, Chrome installed and playwright-core in the toolkit. Both paths use the same channelizer. Each measured round starts a fresh worker after both paths warm the asset cache. Time covers startup through delivery of the result, including worker picture generation. It excludes page painting. Compare the final image bytes, full verdict and health counts. The transfer test separately compares every raw sample for short scenes and exercises a sequence error.
 
 In local headless Chrome the one-second Busy town preset took a median 2,395 ms serial and 1,521 ms buffered across seeds 87312–87314. Individual buffered times ranged from 1,137 to 1,706 ms. Open field at seed 87312 took 1,304 and 978 ms respectively. These synthetic results vary with traffic density, startup and CPU scheduling. The open-field result is a single observation, with no guarantee of sustained real-time performance.
+
+## 2026-12-21 · Show where the radio evidence ends
+
+The map used to draw old positions just like new ones. Read each saved history only up to the current simulation time. After half a second for the handset or 1.5 seconds for the aircraft, keep a hollow last-known marker and suppress the affected motion and distance readouts. These display thresholds exceed the longest gaps in this example. They are not measured field limits. The ellipse sizes are semi-axes. The estimated speed uses a short history and resets across a stale gap.
+
+The three extra scenarios mask observations in the existing export. Reindex the timing curves with the filtered fixes. A gap in saved observations is useful for testing display behavior, but does not measure how a tracker reacquires a signal. The silent flight uses the second scripted trajectory with no RF observations. The receiver cannot infer whether the aircraft is autonomous. Only an explicit ground-truth overlay reveals that path. The single-receiver demonstration removes position evidence for both links.
+
+Reuse the same modules in an offline HTML file to avoid separate replay implementations. The packer checks the scenario shape and ordering, embeds only the simulation and uses system fonts offline. Browser checks compare pixel channels after zoom and reset with a small tolerance for antialiasing. No hardware measurements or field coordinates are included.
+
+## 2026-12-21 · Check which hardware tests ran
+
+A report with zero failures could also contain only skips. The FPGA regression now checks the active test names for every simulator and top level. This includes separate pixel comparisons and board-divider timing. A synthetic empty report, an all-skipped report and a report from the wrong bench must all fail this check. The RTL and golden vectors are unchanged.

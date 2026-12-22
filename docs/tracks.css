@@ -1,0 +1,48 @@
+.locate .scope { min-width:0; background:#171612; padding:12px }
+.locate .viewport {position:relative; overflow:hidden}
+.locate #map {width:100%; max-height:none; touch-action:none; cursor:grab}
+.locate #map:active {cursor:grabbing}
+.toolbar {display:flex;align-items:center;gap:14px;font:12px var(--mono);padding:2px 0 12px}
+.toolbar strong {background:#df8852;color:#14100c;padding:4px 7px;letter-spacing:.06em}
+#source {color:#c8c1af}
+#clock {margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zoom {position:absolute;top:10px;right:10px;display:grid;gap:3px}
+.zoom button {padding:3px;min-width:40px;background:#231f19;color:#fff}
+.locate .seek {flex:1}
+.locate .seek input {flex:1;width:100%;min-width:70px;accent-color:#df8852}
+.locate .controls {text-transform:none;letter-spacing:0}
+.locate .controls label {font-size:13px}
+.locate .layers {border-top:1px solid #4d4539;margin-top:12px;justify-content:space-between;padding:10px 0 0}
+.locate .layers input {accent-color:#df8852}
+.locate .side {gap:15px}
+.locate .side .card,.locate .side #c0.card {padding:12px 0 0;color:var(--ink);background:transparent;--muted:#4c5751}
+.locate .side .card h2 {margin:0 0 8px;display:flex;justify-content:space-between;font:800 22px/1.2 var(--display);letter-spacing:-.035em;text-transform:none}
+.locate .side h2 small {font:12px var(--mono);letter-spacing:0;align-self:center}
+.locate .side .card .row {font:13px var(--mono);align-items:baseline}
+.locate .side .card .k {letter-spacing:0}
+.locate .side .card .role {font:700 15px Arial;margin:10px 0 3px;display:flex;justify-content:space-between;align-items:center}
+.role span {font:12px var(--mono);color:var(--green)}
+.role .late {color:#a23010;font-weight:bold}
+.locate .side .legend h2 {font:12px var(--mono);text-transform:uppercase;letter-spacing:.1em}
+.locate .legend div {line-height:1.38}
+.locate .setup {margin-top:20px;padding:14px 0;border-top:1px solid var(--line);max-width:850px}
+.locate .setup summary {cursor:pointer;font:700 18px var(--display)}
+.locate .setup a {color:var(--green)}
+@media(max-width:690px) {
+ .locate .scope {padding:6px}
+ .toolbar {gap:6px;font-size:10px;padding-bottom:6px}
+ .zoom {right:4px;top:4px}
+ .zoom button {min-width:32px;min-height:30px;font-size:12px}
+ .locate .seek {order:4;flex-basis:100%}
+ .locate .controls button,.locate .controls select {min-width:0;padding:6px}
+ .locate .layers {display:grid;grid-template-columns:1fr 1fr}
+ .locate .layers label {font-size:12px;gap:3px}
+ .locate .layers input {flex-shrink:0}
+}
+
+.experiment {display:flex;align-items:center;gap:16px;border-bottom:1px solid #4d4539;margin-bottom:10px;padding-bottom:10px;font:13px/1.45 Arial}
+.experiment p {margin:0;color:#d6cbbb}
+.experiment label {font:12px var(--mono);flex-wrap:wrap}
+.experiment select {text-transform:none}
+.locate .card[hidden] {display:none}
+@media(max-width:690px){.experiment{display:grid;gap:8px}.experiment label{justify-content:space-between}}

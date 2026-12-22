@@ -4,6 +4,13 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Verification
+- Check active hardware test names for each simulation so empty or skipped runs cannot pass as coverage.
+
+### Flight tracks
+- Added map focus, pan, zoom and separate ages for simulated handset and aircraft fixes. Stale fixes stop contributing to speed and separation.
+- Added telemetry-gap, silent-flight and single-receiver scenarios. An offline packer checks the simulation data and creates a portable map.
+
 ### Buffered browser simulation
 - Generate the next synthetic sample block while the detector processes the current one. Recycle four transferable buffer pairs and retain serial playback when a nested worker cannot start.
 - Added block comparisons and a browser benchmark for full rounds, receiver faults, stop, replay and fallback.

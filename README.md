@@ -1,6 +1,6 @@
 # rf-drone-sentinel
 
-**Small drones are cheap, everywhere, and hard to spot. RF Drone Sentinel listens for them.** Most hobby and racing drones are flown over a radio link that hides in a crowded public band, sharing the airwaves with smart meters, toll-tag readers and countless connected gadgets. This project picks out the telltale rhythm of a drone's control signal from all that background chatter and raises an alert within a fraction of a second, while staying completely silent itself: it only listens and never transmits. The whole detector fits on a single low-cost chip, so it could live in a small, low-power sensor near an airport, a stadium or a base, and a few sensors working together can estimate where both the drone and its pilot are. It has been built and tested end to end in simulation, and every result below can be re-run from the code in this repo.
+**Small drones are cheap, everywhere, and hard to spot. RF Drone Sentinel listens for them.** Most hobby and racing drones are flown over a radio link that hides in a crowded public band, sharing the airwaves with smart meters, toll-tag readers and countless connected gadgets. This project picks out the telltale rhythm of a drone's control signal from all that background chatter and raises an alert within a fraction of a second, while staying completely silent itself: it only listens and never transmits. The whole detector fits on a single low-cost chip, so it could live in a small, low-power sensor near an airport, a stadium or a base, and the simulated sensor network estimates the positions of an aircraft transmitter and a pilot’s handset. It has been built and tested end to end in simulation, and every result below can be re-run from the code in this repo.
 
 Receive-only detector for frequency-hopping drone control links (ExpressLRS / TBS Crossfire style) in the US 902-928 MHz ISM band. It separates them from the band's legitimate hoppers (smart meters, RFID readers, LoRaWAN) and runs as a complete FPGA design, radio samples in and drone alert out, verified bit-exact against a Python model in simulation.
 
@@ -140,6 +140,9 @@ The detection chain (channelizer + detection + drone decision) now processes 2.9
 <!-- results:end -->
 
 ## Locating drones and pilots (TDOA, simulation)
+
+Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html) to compare active links, a telemetry gap, a silent simulated flight and a single receiver. Turn on ground truth to see what radio observations miss. The replay cannot determine whether an aircraft is autonomous. For a portable copy run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup and acceptance checks](docs/receiver-setup.md).
+
 **Everything in this section is simulated**: sensor sites, radios, propagation, receiver noise and clock errors. No real captures.
 
 Several receive-only sensors at known places hear the same ExpressLRS burst a few microseconds apart. Cross-correlating their snippets gives the time differences of arrival (TDOA); each difference puts the transmitter on a hyperbola, and the hyperbolas cross at the transmitter. One link gives away two places: the pilot's handset sends almost every packet, and the drone answers in the telemetry slots. Telemetry always lands on its own handset's packet clock, which pairs each drone with its pilot. Code: `sentinel.locate`; **[animated map](https://townesbrownt.github.io/rf-drone-sentinel/locate.html)**.
