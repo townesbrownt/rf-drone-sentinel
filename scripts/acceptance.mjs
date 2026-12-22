@@ -1,5 +1,5 @@
 // Run from the repository root. Standard output is a machine-readable report.
-import { runAcceptance } from "../docs/acceptance.mjs";
+import { runAcceptance } from "../docs/app/virtual-receiver.js";
 const start = performance.now();
 const memory = [];
 const report = await runAcceptance(n => memory.push({block:n, ...process.memoryUsage()}));

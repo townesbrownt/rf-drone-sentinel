@@ -1,8 +1,8 @@
 """One visual theme for every figure, the demo page and the GIF: "bench instrument" (Copper palette).
 
 The demo page is the instrument's screen (dark, teal phosphor waterfall, copper for drones). The README charts are
-figures in its printed manual (cream paper, dark ink, the same copper and teal). docs/index.html carries the same
-hex values as CSS variables; keep the two in step.
+figures in its printed manual (cream paper, dark ink, the same copper and teal). docs/sentinel.css carries the same
+hex values as CSS variables, and tests/test_site.py checks that the two agree.
 
 Fonts: IBM Plex Sans Condensed and IBM Plex Mono if installed, otherwise matplotlib's default sans.
 """

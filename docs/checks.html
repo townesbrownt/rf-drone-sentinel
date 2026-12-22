@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receiver checks: RF Drone Sentinel</title>
+<meta name="description" content="Inject sample, clock and connection faults into a virtual receiver and see each one caught.">
+<meta property="og:title" content="Receiver checks: RF Drone Sentinel">
+<meta property="og:description" content="Inject sample, clock and connection faults into a virtual receiver and see each one caught.">
+<meta property="og:image" content="https://townesbrownt.github.io/rf-drone-sentinel/img/monitor.png">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="sentinel.css">
+</head>
+<body>
+<main>
+  <header class="topline">
+    <a class="brand" href="index.html"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Monitor</a>
+      <a href="try.html">Test bench</a>
+      <a href="checks.html" aria-current="page"><span>Receiver </span>checks</a>
+      <a href="locate.html"><span>Flight </span>tracks</a>
+      <a href="response.html"><span>Response </span>drill</a>
+    </nav>
+  </header>
+  <div class="intro">
+    <h1>Is it quiet, or is it broken?</h1>
+    <p>A dead cable and an empty band look the same on a display. These checks feed faults to a virtual receiver and confirm that each one is named, and that good data brings it back.</p>
+  </div>
+
+  <div class="stage">
+    <section class="screen" aria-label="Results">
+      <table class="checks">
+        <thead><tr><th>Fault</th><th>What the receiver reported, in order</th><th>Result</th></tr></thead>
+        <tbody id="checkRows"></tbody>
+      </table>
+    </section>
+    <aside class="stack">
+      <div class="panel" role="status">
+        <h2 id="benchStatus">Not run</h2>
+        <p id="soak"></p>
+      </div>
+      <div class="grid2">
+        <button type="button" class="primary" id="runChecks">Run checks</button>
+        <button id="saveChecks" type="button" disabled>Save report</button>
+      </div>
+      <div class="block">
+        <h3>Reading a result</h3>
+        <p class="note">A pass means the software handled the fault as expected. “Ready” means the input passed the checks. It says nothing about airspace safety.</p>
+      </div>
+    </aside>
+  </div>
+  <section class="section columns">
+    <div><h3>What this tests</h3><p>The same blank and overload checks as the test bench. The transport, reconnects and power cycles are synthetic. Each block has 100 sample pairs, and two valid blocks restore readiness.</p></div>
+    <div><h3>The limits used</h3><p>Clock offsets above 50 ms are rejected and data expires after 500 ms. Those limits are choices made for this exercise, not hardware specifications.</p></div>
+    <div><h3>What it cannot show</h3><p>The ten-hour run advances simulated time in 100 ms steps and checks a fixed-size history. A real endurance test still needs hardware, wall-clock exposure, thermal and power measurements, and independent observations.</p></div>
+  </section>
+
+  <footer>
+    <span>Simulated signals. Receive only.</span>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel">Code and results</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/design-log.md">Design log</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/receiver-setup.md">Run it offline</a>
+  </footer>
+</main>
+<script type="module" src="app/checks.js"></script>
+</body>
+</html>

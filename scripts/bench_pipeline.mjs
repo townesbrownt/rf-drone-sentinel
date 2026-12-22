@@ -1,8 +1,6 @@
 // node scripts/bench_pipeline.mjs URL-of-docs/ [directory containing playwright-core]
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-const { chromium } = createRequire(resolve(process.argv[3] || ".", "package.json"))("playwright-core");
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+import { launch } from "./browser.mjs";
+const browser = await launch(process.argv[3]);
 try {
   const page = await browser.newPage();
   await page.goto(new URL("try/spec.json", process.argv[2]).href);
@@ -97,7 +95,8 @@ try {
       }
     };
   });
-  await page.goto(new URL("try.html", process.argv[2]).href);
+  const shared = new URL("try.html?drones=2&mode=random&snr=10&loss=10&fade=6&traffic=2&tsnr=35", process.argv[2]).href;
+  await page.goto(shared);
   await page.click('[data-preset="town"]');
   await page.fill("#seed", "87312");
   await page.click("#go");
@@ -113,7 +112,7 @@ try {
     if (!(await page.textContent("#quality")).startsWith("489 blocks")) throw Error("incomplete round");
     return page.evaluate(
       () =>
-        ["head", "why", "count", "quality"].map(id => document.getElementById(id).textContent).join("|") +
+        ["head", "reason", "count", "quality"].map(id => document.getElementById(id).textContent).join("|") +
         document.querySelector("#screen").toDataURL()
     );
   }
@@ -125,6 +124,7 @@ try {
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": "worker-src 'none'" } });
   });
+  await page.goto(shared + "&seed=87312"); // one worker serves every round, so a new page is needed to block it
   const fallback = await replay();
   if (await page.evaluate(() => window.finishedPath) !== "serial") throw Error("producer was not blocked");
   if (normal !== fallback) throw Error("serial fallback mismatch");

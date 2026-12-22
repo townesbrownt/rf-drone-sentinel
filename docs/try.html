@@ -3,119 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rf-drone-sentinel: try to beat it</title>
-<meta name="description" content="Set up a simulated drone signal and see whether the detector catches it. Runs the FPGA detector's exact arithmetic in your browser.">
-<style>
-  /* "Bench instrument" theme (Copper palette). Same values as scripts/theme.py SCREEN. */
-  :root { --bg: #14100C; --panel: #211A14; --line: #4A3C30; --text: #F5EDE4; --muted: #B8A898;
-          --drone: #D07A45; --teal: #6FB7A7;
-          --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
-          --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 var(--mono); }
-  main { max-width: 1160px; margin: 0 auto; padding: 32px 24px 48px; }
-  .kicker, .cap, .k { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
-  .kicker { color: var(--teal); }
-  header { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: flex-end;
-           border-bottom: 2px solid var(--drone); padding-bottom: 14px; margin-bottom: 16px; }
-  h1 { font: 700 44px/1.05 var(--display); text-transform: uppercase; letter-spacing: -0.005em; margin: 4px 0 0; }
-  .stamp { border: 1.5px solid var(--text); padding: 5px 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; }
-  .lede { color: var(--muted); margin: 0 0 24px; max-width: 860px; }
-  .stage { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
-  @media (max-width: 880px) { .stage { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 34px; } main { padding: 24px 14px 40px; } }
-  .cap { margin: 0 0 8px; }
-  .card { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; margin-bottom: 14px; }
-  .field { margin: 0 0 14px; border: 0; padding: 0; min-width: 0; }
-  .field legend, .field label { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 0; margin-bottom: 4px; font-size: 13px; }
-  .field output { color: var(--teal); white-space: nowrap; }
-  .hint { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 4px 0 0; }
-  .choice { display: flex; gap: 6px; }
-  .choice label { flex: 1; margin: 0; position: relative; }
-  .choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-  .choice span { flex: 1; text-align: center; border: 1px solid var(--line); padding: 8px 4px; }
-  .choice input:checked + span { background: var(--teal); border-color: var(--teal); color: var(--bg); font-weight: 600; }
-  .choice input:focus-visible + span, button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-  input[type=range] { width: 100%; height: 28px; margin: 0; accent-color: var(--drone); }
-  input[type=checkbox] { accent-color: var(--drone); width: 18px; height: 18px; }
-  select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 9px; font: inherit; }
-  button { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 10px 12px; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 42px; }
-  button:hover { border-color: var(--muted); }
-  #go { width: 100%; margin-top: 10px; background: var(--drone); border-color: var(--drone); color: var(--bg); font: 700 20px/1.2 var(--display); text-transform: uppercase; padding: 13px; }
-  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .scope { background: var(--panel); border: 1px solid var(--line); padding: 10px; position: relative; }
-  canvas { display: block; width: 100%; height: auto; }
-  #truth { position: absolute; inset: 10px; width: calc(100% - 20px); pointer-events: none; }
-  .bar { height: 4px; background: var(--line); margin-top: 8px; }
-  .bar div { height: 100%; width: 0; background: var(--teal); }
-  .below { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin: 10px 0 16px; font-size: 12.5px; color: var(--muted); }
-  .below label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
-  #verdict { min-height: 124px; }
-  #verdict h2 { font: 700 34px/1.1 var(--display); text-transform: uppercase; margin: 2px 0 8px; }
-  #verdict p { margin: 0; max-width: 68ch; }
-  .caught { color: var(--drone); } .beat { color: var(--teal); }
-  .score { display: flex; gap: 28px; font-variant-numeric: tabular-nums; }
-  .score b { font: 700 28px/1.1 var(--display); display: block; }
-  footer { color: var(--muted); font-size: 12.5px; margin-top: 20px; max-width: 900px; border-top: 1px solid var(--line); padding-top: 14px; }
-  a { color: var(--teal); } a:hover { color: var(--text); }
-</style>
-<link rel="stylesheet" href="instrument.css">
+<title>Test bench: RF Drone Sentinel</title>
+<meta name="description" content="Set up a simulated drone signal and see whether the detector catches it. Runs the FPGA detector’s exact arithmetic in your browser.">
+<meta property="og:title" content="Test bench: RF Drone Sentinel">
+<meta property="og:description" content="Set up a simulated drone signal and see whether the detector catches it. Runs the FPGA detector’s exact arithmetic in your browser.">
+<meta property="og:image" content="https://townesbrownt.github.io/rf-drone-sentinel/img/monitor.png">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="sentinel.css">
 </head>
-<body class="lab">
+<body>
 <main>
-  <div class="topline">
-    <div class="brand"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</div>
-    <nav aria-label="Simulations">
-      <a href="index.html">Band monitor</a>
+  <header class="topline">
+    <a class="brand" href="index.html"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Monitor</a>
       <a href="try.html" aria-current="page">Test bench</a>
-      <a href="locate.html">Sensor map</a>
+      <a href="checks.html"><span>Receiver </span>checks</a>
+      <a href="locate.html"><span>Flight </span>tracks</a>
+      <a href="response.html"><span>Response </span>drill</a>
     </nav>
-  </div>
-  <header class="sheet">
-    <div>
-      <div class="kicker">02 / Simulation &nbsp; • &nbsp; Receive only</div>
-      <h1>Test the detector</h1>
-      <p class="lede">Run a second of synthetic radio traffic. Change the signal or introduce a receiver fault, then replay the same scene to see what changed.</p>
-    </div>
-    <img src="plate.svg" width="480" height="158" alt="">
   </header>
+  <div class="intro">
+    <h1>Try to hide a drone</h1>
+    <p>Set up one second of radio traffic, then see whether the detector finds the link. Every round has a seed, so you can replay it, change one thing or send it to someone.</p>
+  </div>
 
-  <div class="stage">
-    <form id="setup" aria-label="Round settings">
-      <div class="card">
-        <p class="cap">Start from</p>
-        <div class="presets">
+  <div class="stage form-first">
+    <form id="setup" class="stack" aria-label="Round settings">
+      <div class="block">
+        <h3>Start from</h3>
+        <div class="grid2">
           <button type="button" data-preset="open">Open field</button>
           <button type="button" data-preset="town">Busy town</button>
           <button type="button" data-preset="far">Far away</button>
           <button type="button" data-preset="none">No drone</button>
         </div>
-        <div class="faults">
-          <label for="receiver">Receiver input</label>
-          <select id="receiver"><option value="normal">Normal</option><option value="gaps">Dropped blocks</option>
-            <option value="overload">Excess gain</option></select>
-          <label for="seed">Scene seed <small>Blank for a new scene</small></label>
-          <input id="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random">
-          <button id="reuse" type="button" disabled>Reuse last seed</button>
-        </div>
-        <button id="go" type="submit">Run the round</button>
       </div>
-      <div class="card">
-        <fieldset class="field"><legend>Drones</legend>
+      <button id="go" class="primary wide" type="submit">Run the round</button>
+      <div class="block">
+        <h3>The drone</h3>
+        <fieldset class="field"><legend>How many</legend>
           <div class="choice">
             <label><input type="radio" name="drones" value="0"><span>0</span></label>
             <label><input type="radio" name="drones" value="1" checked><span>1</span></label>
             <label><input type="radio" name="drones" value="2"><span>2</span></label>
           </div></fieldset>
-        <div class="field"><label for="mode">Radio link setting</label>
+        <div class="field"><label for="mode">Packet rate</label>
           <select id="mode">
             <option value="random">Surprise me</option>
             <option value="lora250">250 packets a second</option><option value="lora200">200 packets a second</option>
             <option value="lora100">100 packets a second</option><option value="lora50">50 packets a second</option>
             <option value="lora25">25 packets a second</option><option value="fsk1000">1000 packets a second</option>
           </select></div>
-        <div class="field"><label for="snr">Drone signal strength <output id="snrOut"></output></label>
+        <div class="field"><label for="snr">Signal strength <output id="snrOut"></output></label>
           <input type="range" id="snr" min="-10" max="30" step="1" value="10">
-          <p class="hint">Compared with the background noise. Doubling the distance costs about 6 dB in open air.</p></div>
+          <p class="note">Compared with the background noise. Doubling the distance costs about 6 dB in open air.</p></div>
         <div class="field"><label for="loss">Packets lost <output id="lossOut"></output></label>
           <input type="range" id="loss" min="0" max="90" step="5" value="0"></div>
         <div class="field"><label for="fade">Surroundings</label>
@@ -124,167 +66,79 @@
             <option value="6">Some buildings</option><option value="0">No clear view</option>
           </select></div>
       </div>
-      <div class="card">
+      <div class="block">
+        <h3>Everything else</h3>
         <fieldset class="field"><legend>Other radios in the band</legend>
           <div class="choice">
             <label><input type="radio" name="traffic" value="0"><span>None</span></label>
             <label><input type="radio" name="traffic" value="1" checked><span>A few</span></label>
             <label><input type="radio" name="traffic" value="2"><span>Crowded</span></label>
           </div>
-          <p class="hint">Smart meters, home automation and LoRaWAN sensors. Crowded adds an RFID reader and a LoRaWAN gateway that looks much like a drone link.</p></fieldset>
-        <div class="field" style="margin-bottom: 0"><label for="tsnr">Their strongest signal <output id="tsnrOut"></output></label>
+          <p class="note">Smart meters, home automation and LoRaWAN sensors. Crowded adds an RFID reader and a LoRaWAN gateway that looks much like a drone link.</p></fieldset>
+        <div class="field"><label for="tsnr">Their strongest signal <output id="tsnrOut"></output></label>
           <input type="range" id="tsnr" min="0" max="40" step="1" value="15"></div>
+        <div class="field"><label for="receiver">Receiver input</label>
+          <select id="receiver"><option value="normal">Normal</option><option value="gaps">Dropped blocks</option>
+            <option value="overload">Excess gain</option></select></div>
+        <div class="field"><label for="seed">Seed <span class="note">Blank for a new scene</span></label>
+          <div class="grid2"><input id="seed" type="number" min="0" max="4294967295" step="1" placeholder="Random">
+          <button id="reuse" type="button" disabled>Reuse last</button></div></div>
       </div>
     </form>
 
-    <section aria-label="Detector screen and result">
-      <div class="card" id="verdict" role="status">
-        <h2 id="head">Ready</h2>
-        <p id="why">Pick a starting point or set your own, then run the round. Copper marks on the screen are packets the detector believes come from a drone.</p>
+    <section class="stack" aria-label="Detector screen and result">
+      <div>
+        <div class="panel" id="verdict" role="status">
+          <h2 id="head">Ready</h2>
+          <p id="reason">Pick a starting point or set your own, then run the round.</p>
+        </div>
+        <div class="strip" id="diagnostics"><span id="sample">No sample yet</span><span id="quality">Waiting for input</span></div>
+        <div class="screen" id="screenBox">
+          <canvas id="screen" width="528" height="480" role="img" aria-label="The detector’s own screen: a waterfall of the band with drone packets in copper"></canvas>
+          <canvas id="overlay" width="528" height="480" tabindex="0" aria-label="Select a burst on the detector’s screen after a round. Arrow keys step through drone packets."></canvas>
+          <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+          <div class="controls">
+            <label class="seek">Rewind <input id="rewind" type="range" min="0" max="1000" value="1000" step="any" disabled></label>
+            <label><input type="checkbox" id="showTruth"> Outline the real drone packets</label>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="score"><span><b id="sDet" class="num">0</b>Detector</span><span><b id="sYou" class="num">0</b>You</span></div>
+          <span class="note" id="count"></span>
+          <button id="share" type="button" disabled style="margin-left:auto">Copy link to this round</button>
+        </div>
       </div>
-      <div id="diagnostics"><span id="sample">No sample yet</span><span id="quality">Waiting for input</span></div>
-      <div class="scope">
-        <canvas id="screen" width="528" height="480" role="img" aria-label="The detector's screen: a waterfall of the band with drone packets in copper"></canvas>
-        <canvas id="truth" width="528" height="480" aria-hidden="true"></canvas>
-      </div>
-      <div class="bar" aria-hidden="true"><div id="bar"></div></div>
-      <div class="below">
-        <span id="count">Ready</span>
-        <label><input type="checkbox" id="showTruth"> Outline the real drone packets</label>
-      </div>
-      <div class="card score">
-        <div><b id="sDet">0</b>Detector</div><div><b id="sYou">0</b>You</div>
+      <div class="screen clock" id="clockCard">
+        <h2>Packet clock</h2>
+        <div class="split">
+          <canvas id="clock" width="600" height="600" role="img" aria-label="Start times of the round’s bursts, wrapped around one packet interval"></canvas>
+          <div class="why" id="why"></div>
+        </div>
       </div>
     </section>
   </div>
 
+  <section class="section" id="limit">
+    <h2>Find its limit</h2>
+    <p>Replays your settings at seven signal strengths, three new scenes each, and counts how many drone packets the detector recognises. It takes under a minute on most computers, and you can stop it at any time.</p>
+    <div class="controls" style="margin-bottom:12px"><button id="sweep" class="primary" type="button">Measure the curve</button><span class="note" id="sweepNote" role="status"></span></div>
+    <div class="screen"><canvas id="curve" width="1200" height="380" role="img" aria-label="Share of drone packets recognised against signal strength"></canvas></div>
+    <details id="curveData" hidden><summary>Show the numbers</summary><table><thead><tr><th>Signal strength</th><th>Packets recognised</th><th>Rounds with a correct alert</th></tr></thead><tbody id="curveRows"></tbody></table></details>
+  </section>
+
+  <section class="section columns">
+    <div><h3>What runs here</h3><p>The same integer arithmetic as the FPGA design. An automated test compares the two number for number, and the screen is the one the chip draws on its video output. The signals are made up in your browser with invented hop sequences.</p></div>
+    <div><h3>What counts as caught</h3><p>An alert needs three drone packets on at least two channels within 250 ms. The detector knows six ExpressLRS packet formats, so it would miss other kinds of link. Drones guided by fiber or flying on their own send nothing to find.</p></div>
+    <div><h3>What voids a round</h3><p>A 2.048 ms block that is blank, or where 1% of samples hit the converter’s limit. This check runs outside the FPGA and can miss other faults. A clean reading cannot rule out a link. <a href="checks.html">See the receiver checks</a></p></div>
+  </section>
+
   <footer>
-    <p><a href="locate.html#acceptance">Virtual receiver checks</a> · <a href="locate.html#response-review">Protective response exercise</a></p>
-    The receiver check flags a blank block or one where at least 1% of sample pairs reach a 12-bit limit.
-    Each block spans 2.048 ms. This simulation uses zero filling for gaps and a gain multiplier for overload.
-    The check runs outside the FPGA and can miss other faults. A clean reading cannot rule out a link.<br><br>
-    This page runs the same integer arithmetic as the FPGA design, and an automated test compares the two number for number. The screen is
-    the one the chip draws on its video output. Signals are made up in your browser with invented hop sequences: nothing here transmits,
-    and no real recordings are used. An alert needs three drone packets on at least two channels within 250 ms. The detector only knows
-    six ExpressLRS packet formats, so it would miss other kinds of drone link, and drones guided by fiber or flying on their own send nothing to find.<br><br>
-    <a href="index.html">Slow-motion demo</a> · <a href="locate.html">Drone map</a> ·
-    <a href="https://github.com/townesbrownt/rf-drone-sentinel">Code, measured results and design log</a>
+    <span>Simulated signals. Receive only.</span>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel">Code and results</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/design-log.md">Design log</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/receiver-setup.md">Run it offline</a>
   </footer>
 </main>
-
-<script type="module">
-  const $ = id => document.getElementById(id), form = $("setup"), SECONDS = 1;
-  const cv = $("screen").getContext("2d"), over = $("truth").getContext("2d"), LEFT = 56;  // crop the blank side margins
-  const score = { det: 0, you: 0 };
-  let worker, running = false, shown = { rows: 0, packets: [] };
-
-  const PRESETS = {
-    open: { drones: 1, mode: "lora200", snr: 15, loss: 0, fade: "14", traffic: 0, tsnr: 15 },
-    town: { drones: 2, mode: "random", snr: 10, loss: 10, fade: "6", traffic: 2, tsnr: 35 },
-    far: { drones: 1, mode: "lora50", snr: 1, loss: 20, fade: "14", traffic: 1, tsnr: 15 },
-    none: { drones: 0, mode: "random", snr: 10, loss: 0, fade: "6", traffic: 2, tsnr: 40 },
-  };
-  const radio = name => form.querySelector(`input[name=${name}]:checked`).value;
-  const read = () => ({ receiver: $("receiver").value, drones: +radio("drones"), mode: $("mode").value, snr: +$("snr").value, loss: $("loss").value / 100,
-    kDb: $("fade").value === "" ? null : +$("fade").value, traffic: +radio("traffic"), trafficSnr: +$("tsnr").value });
-  const dB = v => (v > 0 ? "+" : "") + v + " dB";
-  function labels() {
-    $("snrOut").textContent = dB(+$("snr").value); $("tsnrOut").textContent = dB(+$("tsnr").value); $("lossOut").textContent = $("loss").value + "%";
-    const none = radio("drones") === "0";
-    for (const id of ["mode", "snr", "loss"]) $(id).disabled = none;
-    $("tsnr").disabled = radio("traffic") === "0";
-  }
-  form.addEventListener("input", labels);
-  for (const b of document.querySelectorAll("[data-preset]")) b.onclick = () => {
-    const p = PRESETS[b.dataset.preset];
-    for (const id of ["mode", "snr", "loss", "fade", "tsnr"]) $(id).value = p[id];
-    for (const n of ["drones", "traffic"]) form.querySelector(`input[name=${n}][value="${p[n]}"]`).checked = true;
-    labels();
-  };
-
-  function outline() {  // true packets on the part of the round still on screen; row r covers 2.048 ms, newest at the top
-    over.clearRect(0, 0, 528, 480);
-    if (!$("showTruth").checked) return;
-    over.strokeStyle = "#F5EDE4"; over.lineWidth = 1.5;
-    const y = t => 40 + 2 * (shown.rows - t / 2.048e-3);
-    over.save(); over.beginPath(); over.rect(0, 40, 528, 400); over.clip();
-    for (const p of shown.packets) {
-      const x = 64 - LEFT + 2 * ((p.f - 899e6) / 125e3 + 0.5), w = 2 * p.bw / 125e3 + 4;
-      over.strokeRect(x - w / 2, y(p.t + p.toa) - 2, w, y(p.t) - y(p.t + p.toa) + 4);
-    }
-    over.restore();
-  }
-  $("showTruth").onchange = outline;
-
-  function say(kind, head, why) { $("head").className = kind; $("head").textContent = head; $("why").textContent = why; }
-  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  function quality(h) {
-    $("quality").textContent = h.blocks + " blocks · " + h.gaps + " blank · " + h.overload + " at limit";
-    $("diagnostics").classList.toggle("warning", !!(h.gaps || h.overload));
-  }
-  function verdict(r, s) {
-    quality(r.health);
-    if (r.health.gaps || r.health.overload) {
-      const observation = r.caught !== null ? "A link was detected." : r.falseAlarm ? "False alert." : "No confirmed link.";
-      const advice = r.health.overload ? "Reduce receiver gain." : "Check the sample stream for gaps.";
-      say("beat", "Unreliable capture", observation + " " + advice + " No score. Reuse this seed with normal input to compare.");
-      return;
-    }
-    const seen = `It recognised ${r.found} of ${plural(r.packets.length, "drone packet")}.`;
-    const wrong = r.wrong ? ` It also marked ${plural(r.wrong, "burst")} as a drone by mistake${r.wrongAlerts ? ", and that repeated the alert" : ""}.` : "";
-    if (r.falseAlarm) {
-      score.you++; say("beat", "You beat it: false alarm", `It raised an alert on something that was not a drone. ${s.drones ? seen : ""}`);
-    } else if (!s.drones) {
-      score.det++; say("caught", "Not fooled", r.others ? `${plural(r.others, "burst")} from other radios and no false alarm.${wrong}` : "An empty band and no false alarm. Try adding some other radios.");
-    } else if (r.caught !== null) {
-      score.det++; say("caught", `Caught in ${Math.round(r.caught * 1e3)} ms`, `That is the time from the first drone packet to the alert. ${seen}${wrong}`);
-    } else if (!r.packets.length) {
-      say("", "Nothing to catch", "Every packet was lost before it could be heard, so this round does not count.");
-    } else {
-      score.you++;
-      const why = s.snr < 2 ? "The signal was too close to the noise to see. On a real drone that usually means it is far away."
-        : s.loss >= 0.5 ? "Too few packets arrived to prove a steady packet clock." : "Too few packets stood clear of fading and other radios to prove a steady packet clock.";
-      say("beat", "You beat it", `${seen} ${why}${wrong}`);
-    }
-    $("sDet").textContent = score.det; $("sYou").textContent = score.you;
-  }
-
-  function stop() { running = false; $("go").formNoValidate = false; $("go").textContent = "Run the round"; }
-  function fail(text) { stop(); worker?.terminate(); worker = null; say("", "Could not run", text); }
-  function start(message, settings) {
-    worker?.terminate();
-    const help = "This page needs a current browser, and must be opened over http, not as a local file.";
-    try { worker = new Worker("try/worker.js", { type: "module" }); } catch { worker = null; return fail(help); }
-    worker.onerror = () => fail(help);
-    worker.onmessage = ({ data: m }) => {
-      if (m.error) return fail(m.error);
-      if (m.picture) cv.putImageData(new ImageData(new Uint8ClampedArray(m.picture), 640, 480), -LEFT, 0);
-      if (m.t) {
-        quality(m.health);
-        shown.rows = m.rows;
-        $("bar").style.width = Math.min(100, 100 * m.t / SECONDS) + "%";
-        $("count").textContent = `${Math.min(1000, Math.round(m.t * 1e3))} ms · ${m.bursts} detections · ${m.drone} marked as drone`;
-      }
-      if (m.result) { stop(); shown.packets = m.result.packets; outline(); verdict(m.result, settings); }
-    };
-    worker.postMessage(message);
-  }
-  let lastSeed;
-  $("reuse").onclick = () => { $("seed").value = lastSeed; };
-  form.onsubmit = e => {
-    e.preventDefault();
-    if (running) { stop(); worker.terminate(); worker = null; say("", "Stopped", "This round does not count."); return; }
-    const settings = read();
-    lastSeed = $("seed").value === "" ? crypto.getRandomValues(new Uint32Array(1))[0] : Number($("seed").value);
-    $("sample").textContent = "Seed " + lastSeed + " · " + $("receiver").selectedOptions[0].textContent;
-    $("reuse").disabled = false;
-    quality({blocks: 0, gaps: 0, overload: 0});
-    running = true; $("go").formNoValidate = true; $("go").textContent = "Stop"; shown = { rows: 0, packets: [] }; outline(); $("bar").style.width = 0;
-    say("", "Listening", "The detector is working through one second of signal. Copper marks are packets it believes come from a drone.");
-    if ($("verdict").getBoundingClientRect().top > innerHeight * 0.6) $("verdict").scrollIntoView({ block: "start" });
-    start({ settings, seconds: SECONDS, seed: lastSeed }, settings);
-  };
-  labels(); start(null);
-</script>
+<script type="module" src="app/bench.js"></script>
 </body>
 </html>
