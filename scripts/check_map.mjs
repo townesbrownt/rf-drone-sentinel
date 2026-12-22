@@ -62,6 +62,17 @@ try {
     await page.click("#play");
     await page.waitForFunction(() => !document.querySelector("#clock").textContent.includes("9.5"));
     await page.click("#play");
+    for (const [value, label] of Object.entries({
+      unknown: "Unassessed", concern: "Safety review", alert: "Official warning", danger: "Emergency"
+    })) {
+      await page.selectOption("#incident",value);
+      for (const exercise of ["quiet","conflict","old","out","double","agree"]) {
+        await page.selectOption("#exercise",exercise);
+        assert.equal(await page.innerText("#severity"),label);
+        assert.equal(await page.locator("#reports div").count(),3);
+      }
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     assert.deepEqual(errors, []);
     console.log(width, "passed");
     await page.close();

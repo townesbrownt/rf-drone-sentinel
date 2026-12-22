@@ -268,3 +268,7 @@ Reuse the same modules in an offline HTML file to avoid separate replay implemen
 ## 2026-12-21 · Check which hardware tests ran
 
 A report with zero failures could also contain only skips. The FPGA regression now checks the active test names for every simulator and top level. This includes separate pixel comparisons and board-divider timing. A synthetic empty report, an all-skipped report and a report from the wrong bench must all fail this check. The RTL and golden vectors are unchanged.
+
+## 2026-12-21 · Separate reports from safety decisions
+
+A camera description, sound and radio activity can disagree or come from unrelated sources. The review exercise uses scripted text only, independent of the position replay. Incident severity comes exclusively from a simulated human report. A sensor outage cannot suppress an official warning and coincident observations cannot establish intent. The browser check exercises every pairing of report and incident. The page takes no external action. See the [FAA overview](https://www.faa.gov/airports/new_entrants/uas_detection_mitigation_response) for the distinction between detection and intent.

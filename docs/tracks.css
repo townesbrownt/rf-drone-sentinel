@@ -46,3 +46,24 @@
 .experiment select {text-transform:none}
 .locate .card[hidden] {display:none}
 @media(max-width:690px){.experiment{display:grid;gap:8px}.experiment label{justify-content:space-between}}
+
+.exercise {margin-top:26px;padding:18px 0;border-top:2px solid var(--ink)}
+.exercise .reviewHead {display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.exercise h2 {font:800 clamp(24px,3vw,38px)/1.1 var(--display);letter-spacing:-.045em;margin:8px 0 0}
+.exercise label {font:12px var(--mono);flex-wrap:wrap}
+.exercise select {text-transform:none;max-width:100%}
+.exercise p {max-width:85ch;font-size:15px}
+.exercise summary {cursor:pointer;font:700 16px Arial}
+.exercise a {color:var(--green)}
+#reports {display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+#reports div {border-top:1px solid var(--ink);padding:10px 6px 4px;font-size:15px}
+#reports b {display:block;font:13px var(--mono);color:var(--green);margin-bottom:5px}
+#reports p {background:#172824;color:#f4efe2;grid-column:1/-1;margin:0;max-width:none;padding:15px}
+@media(max-width:690px){#reports {grid-template-columns:1fr;gap:5px}#reports b {display:inline-block;min-width:88px}}
+
+.incident {display:flex;gap:22px;flex-wrap:wrap;align-items:center;border:1px solid #a5ada2;padding:14px}
+.incident label {display:grid;gap:6px;max-width:100%}
+.incident div {flex:1 1 300px}
+.incident strong {font:800 20px var(--display);color:var(--drone)}
+.incident p {margin:4px 0 0}
+@media(max-width:420px){.incident select{font-size:12px;padding:5px;min-width:0;width:100%}.incident label{grid-template-columns:minmax(0,1fr)}}

@@ -106,6 +106,41 @@
     </aside>
   </div>
 
+  <section class="exercise" aria-labelledby="reviewTitle">
+    <div class="reviewHead">
+      <div><div class="kicker">Independent exercise · Synthetic reports</div>
+        <h2 id="reviewTitle">What does the evidence support?</h2></div>
+      <label>Test case <select id="exercise">
+        <option value="quiet">No radio report</option>
+        <option value="conflict">Conflicting reports</option>
+        <option value="old">Delayed camera feed</option>
+        <option value="out">Sensor outage</option>
+        <option value="double">Possible duplicate</option>
+        <option value="agree">Consistent reports</option>
+      </select></label>
+    </div>
+    <p>These examples are separate from the map. No camera, microphone or receiver is connected. Each case tests how a reviewer handles uncertainty.</p>
+    <div id="reports" aria-live="polite"></div>
+    <div class="incident">
+      <label>Simulated human report
+        <select id="incident">
+          <option value="unknown">No incident reported</option>
+          <option value="concern">Safety concern reported</option>
+          <option value="alert">Official warning received</option>
+          <option value="danger">Immediate danger or injury</option>
+        </select>
+      </label>
+      <div aria-live="polite"><strong id="severity"></strong><p id="response"></p></div>
+    </div>
+    <p>Aircraft intent remains unknown in every case. This exercise cannot send a report, issue an alert or control any equipment.</p>
+    <details><summary>Safety response and limits</summary>
+      <p>Follow official alerts and local emergency procedures. Never use silence on this display as an all-clear. If there is immediate danger, seek safety and contact local emergency services. Do not approach a fallen aircraft or debris.</p>
+      <p>When safe, document the time, what was actually observed and which sources were unavailable. Leave intervention to authorized responders.</p>
+      <a href="https://www.faa.gov/uas/contact_us/report_uas_sighting">FAA reporting guidance</a> ·
+      <a href="https://www.faa.gov/sites/faa.gov/files/uas/resources/c_uas/Interagency_Legal_Advisory_on_UAS_Detection_and_Mitigation_Technologies.pdf">US interagency legal advisory</a> ·
+      <a href="https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty">Ukraine emergency guidance</a>
+    </details>
+  </section>
   <details class="setup">
     <summary>Receiver setup and limits</summary>
     <p>This replay uses a saved simulation. It updates as each estimate arrives in scenario time. Choose Telemetry gap to hide drone fixes for five seconds. A hollow marker shows the last known position and the distance readout pauses until a new fix arrives.</p>

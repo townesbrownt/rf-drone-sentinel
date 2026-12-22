@@ -408,3 +408,47 @@ try {
   $("source").textContent = "Replay unavailable";
   $("c0").textContent = "Serve the complete docs folder over HTTP and reload.";
 }
+
+// Scripted review exercises only. These are not sensor inputs or a classifier.
+const examples = {
+  quiet: ["No report", "Object visible", "Wind noise",
+    "One visual observation. No radio report does not establish autonomous flight, identity or intent."],
+  conflict: ["Activity reported", "Object identified as a bird", "Inconclusive",
+    "Conflicting evidence. The radio report could be unrelated to the object in the image."],
+  old: ["No report", "Frozen frame · 30 s old", "Unavailable",
+    "Stale image. The last frame describes the past. Current conditions are unknown."],
+  out: ["Disconnected", "Unavailable", "Disconnected",
+    "Coverage unavailable. No source is reporting. Do not issue an all-clear."],
+  double: ["Two reports", "One object visible", "One sound reported",
+    "Count unknown. Multiple reports can describe the same object. The sound could have a different source."],
+  agree: ["Activity reported", "Aircraft visible", "Sound reported",
+    "Reports are consistent with an aircraft. They do not establish a common source, the flight mode or a threat."]
+};
+function review() {
+  const rows = examples[$("exercise").value];
+  const cells = ["Radio", "Camera", "Acoustic"].map((name,i) => {
+    const cell = document.createElement("div"), label = document.createElement("b");
+    label.textContent = name;
+    cell.append(label,rows[i]);
+    return cell;
+  });
+  const summary = document.createElement("p");
+  summary.textContent = rows[3];
+  $("reports").replaceChildren(...cells,summary);
+}
+$("exercise").onchange = review;
+review();
+
+// The human exercise is deliberately independent of the simulated instruments.
+function incident() {
+  const [title, advice] = {
+    unknown: ["Unassessed", "No incident information is available. This does not mean the area is clear."],
+    concern: ["Safety review", "Follow the site reporting procedure. Record only direct observations when safe. Do not approach or pursue anyone."],
+    alert: ["Official warning", "Follow the issuing authority’s instructions immediately. Do not wait for a sensor reading."],
+    danger: ["Emergency", "Get to safety and contact local emergency services as soon as it is safe. Stay away from debris."]
+  }[$("incident").value];
+  $("severity").textContent = title;
+  $("response").textContent = advice;
+}
+$("incident").onchange = incident;
+incident();

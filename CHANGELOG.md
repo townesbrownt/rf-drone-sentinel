@@ -7,6 +7,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 ### Verification
 - Check active hardware test names for each simulation so empty or skipped runs cannot pass as coverage.
 
+### Safety exercise
+- Added scripted radio, camera and sound reports with a separate human incident selector. No real sensor or response system is connected.
+
 ### Flight tracks
 - Added map focus, pan, zoom and separate ages for simulated handset and aircraft fixes. Stale fixes stop contributing to speed and separation.
 - Added telemetry-gap, silent-flight and single-receiver scenarios. An offline packer checks the simulation data and creates a portable map.
