@@ -12,6 +12,8 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - Check active hardware test names for each simulation so empty or skipped runs cannot pass as coverage.
 
 ### Documentation
+- Restored the plain-language introduction and the animated demo at the top of the README.
+- Added a [handoff](docs/HANDOFF.md) with the current state, open items and restart notes.
 - Added a README navigation table and a [developer guide](CONTRIBUTING.md) that pairs implementation files with the checks for each component.
 
 ### Safety exercise

@@ -1,5 +1,11 @@
 # RF Drone Sentinel
 
+**Small drones are cheap, everywhere, and hard to spot. RF Drone Sentinel listens for them.** Most hobby and racing drones are flown over a radio link that hides in a crowded public band, sharing the airwaves with smart meters, toll-tag readers and countless connected gadgets. This project picks out the telltale rhythm of a drone's control signal from all that background chatter and raises an alert within a fraction of a second, while staying completely silent itself: it only listens and never transmits. The whole detector fits on a single low-cost chip, so it could live in a small, low-power sensor near an airport, a stadium or a base, and a few sensors working together can estimate where both the drone and its pilot are. It has been built and tested end to end in simulation, and every result below can be re-run from the code in this repo.
+
+[![Animated waterfall of the 902-928 MHz band: drone bursts are boxed in copper as they are detected, and the status changes to "Drone control link"](docs/img/demo.gif)](https://townesbrownt.github.io/rf-drone-sentinel/)
+
+*Simulated band, first 0.6 s at about 1/20 speed. Click for the [live demo](https://townesbrownt.github.io/rf-drone-sentinel/).*
+
 A receive-only engineering project that tests whether a simulated radio link can be recognized in a crowded band. The same signal-processing design runs in Python, a browser and SystemVerilog simulation.
 
 **Current status** · The FPGA design has been simulated and synthesized. No physical board or field accuracy has been verified. The map uses synthetic positions. A detection alone cannot establish aircraft identity, intent or flight mode.
@@ -16,6 +22,7 @@ A receive-only engineering project that tests whether a simulated radio link can
 | Run offline | Run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup guide](docs/receiver-setup.md). |
 | Understand the implementation | [Signal path](#pipeline) · [Python model](src/sentinel/) · [FPGA top level](rtl/sentinel_top.sv) · [Browser worker](docs/try/worker.js) |
 | Check the evidence | [Measured and simulated results](#evidence) · [Stored results](results/) · [Verification guide](CONTRIBUTING.md) |
+| Pick the project back up | [Handoff](docs/HANDOFF.md): current state, open items and what to watch for |
 | Find a design decision | [Design log](docs/design-log.md) · [Specification sources](docs/verified-specs.md) · [Changelog](CHANGELOG.md) |
 
 [![Simulated band monitor with two links, a waterfall, a link alert and burst counters](docs/img/monitor.png)](https://townesbrownt.github.io/rf-drone-sentinel/)
