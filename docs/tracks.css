@@ -67,3 +67,21 @@
 .incident strong {font:800 20px var(--display);color:var(--drone)}
 .incident p {margin:4px 0 0}
 @media(max-width:420px){.incident select{font-size:12px;padding:5px;min-width:0;width:100%}.incident label{grid-template-columns:minmax(0,1fr)}}
+
+.responseSteps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:20px 0 8px}
+.responseSteps b {font:800 18px var(--display);letter-spacing:-.025em}
+.responseSteps p {margin:7px 0 12px}
+.exercise .handoff {border-block:1px solid var(--line);padding:14px 0}
+.handoff pre {font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:#e8e1cf;padding:14px}
+.exercise button {font:13px var(--mono);letter-spacing:0;text-transform:none;background:var(--ink);color:var(--paper);padding:10px 16px}
+.exercise button:hover {background:var(--green)}
+.exercise button:disabled {opacity:.6;cursor:default}
+.benchStatus {display:flex;align-items:center;gap:10px;justify-content:space-between;background:#172824;color:#f4efe2;padding:12px 16px}
+.benchStatus strong {font:800 21px var(--display)}
+.benchStatus button {border-color:#92a49b}
+#checkRows {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+#checkRows details {padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+#checkRows summary {font:13px var(--mono);color:var(--green)}
+#checkRows .failed summary {color:var(--drone);font-weight:bold}
+#soak {font:13px/1.55 var(--mono)}
+@media(max-width:690px){.responseSteps,#checkRows{grid-template-columns:1fr}.responseSteps{gap:6px}.benchStatus{padding:10px}.benchStatus strong{font-size:16px}}

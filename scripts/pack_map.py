@@ -35,6 +35,9 @@ def build():
     html = html.replace('href="locate.html"', 'href="#map"')
     html = html.replace('src="plate.svg"', 'src="' + uri("image/svg+xml", (DOCS / "plate.svg").read_bytes()) + '"')
     script = (DOCS / "tracks-view.mjs").read_text(encoding="utf-8")
+    bench = (DOCS / "acceptance.mjs").read_text(encoding="utf-8")
+    bench = bench.replace("./try/health.js", uri("text/javascript", (DOCS / "try/health.js").read_bytes()))
+    script = script.replace("./acceptance.mjs", uri("text/javascript", bench.encode()))
     script = script.replace("./tracks.mjs", uri("text/javascript", (DOCS / "tracks.mjs").read_bytes()))
     script = script.replace("demo/locate.json", uri("application/json", raw))
     html = html.replace('<script type="module" src="tracks-view.mjs"></script>',

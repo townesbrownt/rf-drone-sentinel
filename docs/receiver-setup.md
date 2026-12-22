@@ -13,6 +13,18 @@ Open [Flight tracks](https://townesbrownt.github.io/rf-drone-sentinel/locate.htm
 
 The scenarios filter saved observations. They do not rerun the tracker or demonstrate field performance. The clock shows simulated time. The age is elapsed scenario time since the last saved estimate. Ground truth includes the scripted path and must stay off when judging the estimator. A handset is a radio endpoint. It does not establish an individual's location or identity.
 
+## Test the virtual receiver
+
+Select **Run checks** in [Receiver acceptance tests](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#acceptance). Expand a row to compare the expected and observed states. Save JSON for a repeatable record. For the same checks with Node.js, run `node scripts/acceptance.mjs` from the repository root. A failed case returns a nonzero exit code.
+
+The fixture supplies 100 sample pairs every 100 ms of virtual time. A disconnect clears readiness. Reconnection starts a new session and two consecutive good blocks are required. A clock offset over 50 ms rejects a block. At 500 ms without input, the last good reading expires. These thresholds apply only to this exercise.
+
+The continuous case advances through 360,000 blocks. It verifies the order and size of the final 64 timestamps. The CLI also samples process memory. This cannot establish physical endurance, sustained sample throughput or freedom from memory leaks. Length and range checks cannot catch every in-range sample error.
+
+## Practice protective response
+
+Open the [exercise](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#response-review). Choose an official warning, then switch between a quiet radio and a missing feed. The response should still follow the warning. Change the human input to unassessed and choose agreeing reports. The exercise should still leave intent unknown. Expand **Practice an incident report** to save a local text example. Nothing is dispatched.
+
 ## Before buying a board
 
 The existing FPGA design expects 12-bit complex samples at 32 MS/s. It models a slice centered on 915 MHz. It does not automatically cover 2.4 and 5 GHz radios. A board also needs a suitable RF front end and a sample interface. The top level currently exposes VGA, alert and fault outputs. No live location feed exists.

@@ -11,6 +11,8 @@ A receive-only engineering project that tests whether a simulated radio link can
 | Goal | Where to start |
 | --- | --- |
 | Try the demo | Open the test bench. Reuse a seed and compare normal input with dropped blocks. |
+| Test recovery | Run the [virtual receiver checks](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#acceptance) and save a JSON report. |
+| Practice a safety response | Compare conflicting reports in the [protective response exercise](https://townesbrownt.github.io/rf-drone-sentinel/locate.html#response-review). |
 | Run offline | Run `python scripts/pack_map.py` and open `build/Sentinel-map.html`. See the [setup guide](docs/receiver-setup.md). |
 | Understand the implementation | [Signal path](#pipeline) · [Python model](src/sentinel/) · [FPGA top level](rtl/sentinel_top.sv) · [Browser worker](docs/try/worker.js) |
 | Check the evidence | [Measured and simulated results](#evidence) · [Stored results](results/) · [Verification guide](CONTRIBUTING.md) |

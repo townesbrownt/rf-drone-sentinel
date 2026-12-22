@@ -4,6 +4,10 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+- Run virtual receiver fault and recovery checks online, offline or from Node.js. Export the expected and observed results.
+- Practice protective responses and save a synthetic incident record with separate source observations and uncertainties.
+
 ### Verification
 - Check active hardware test names for each simulation so empty or skipped runs cannot pass as coverage.
 

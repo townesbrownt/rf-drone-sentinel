@@ -276,3 +276,11 @@ A camera description, sound and radio activity can disagree or come from unrelat
 ## 2026-12-21 · Repository navigation
 
 Keep the current capabilities and limitations at the top of the README and link each component to its checks in the [developer guide](../CONTRIBUTING.md). Keeping the existing paths preserves the generated tables, figure links and demo URLs. Moving working files into new folders would have coupled a documentation change to deployment. The changelog records what changed. Readers can use the current guide without reconstructing the implementation from that history.
+
+## 2026-12-21 · M6 virtual receiver and protective response
+
+A cable fault and a quiet scene can leave the same blank display. Test the input separately so a user can see why it became unavailable. Reuse the browser capture counters and compare blank and overload examples with Python. Keep transport faults synthetic until a board and interface are available. Starting a new session invalidates queued blocks. A separate clock survives stale readings so delayed data cannot undo a timeout.
+
+A fixed timestamp ring makes retention and wraparound directly testable. Advancing a virtual clock keeps regression runs short, at the cost of excluding real scheduling, heat and power behavior. Process memory includes the runtime and is reported separately.
+
+Keep the human incident choice independent of the example feeds. Automatically escalating on agreement would imply unsupported knowledge of intent. Automatically clearing a warning after signal loss would hide a coverage gap. The exercise saves a labeled local record so the reader can inspect each source without contacting anyone.

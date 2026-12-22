@@ -62,6 +62,11 @@ try {
     await page.click("#play");
     await page.waitForFunction(() => !document.querySelector("#clock").textContent.includes("9.5"));
     await page.click("#play");
+    await page.click(".handoff summary");
+    const save = async selector => {
+      const [file] = await Promise.all([page.waitForEvent("download"),page.click(selector)]);
+      return (await import("node:fs/promises")).readFile(await file.path(),"utf8");
+    };
     for (const [value, label] of Object.entries({
       unknown: "Unassessed", concern: "Safety review", alert: "Official warning", danger: "Emergency"
     })) {
@@ -70,9 +75,22 @@ try {
         await page.selectOption("#exercise",exercise);
         assert.equal(await page.innerText("#severity"),label);
         assert.equal(await page.locator("#reports div").count(),3);
+        const brief = await page.textContent("#practice");
+        assert.ok(brief.includes(label) && brief.includes("TRAINING ONLY"),JSON.stringify({brief,label,errors}));
+        assert.ok((await page.innerText("#reviewNote")).length > 20);
       }
     }
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    assert.equal(await save("#saveBrief"),await page.textContent("#practice"));
+    for (let repeat=0;repeat<2;repeat++){
+      await page.click("#runChecks");
+      await page.waitForSelector("#saveChecks:enabled");
+      assert.equal(await page.innerText("#benchStatus"),"14 of 14 passed");
+      assert.equal(await page.locator("#checkRows details").count(),14);
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    const report=JSON.parse(await save("#saveChecks"));
+    assert.ok(report.simulation && report.passed && report.cases.length===14);
     assert.deepEqual(errors, []);
     console.log(width, "passed");
     await page.close();

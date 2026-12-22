@@ -435,6 +435,7 @@ function review() {
   const summary = document.createElement("p");
   summary.textContent = rows[3];
   $("reports").replaceChildren(...cells,summary);
+  incident();
 }
 $("exercise").onchange = review;
 review();
@@ -449,6 +450,81 @@ function incident() {
   }[$("incident").value];
   $("severity").textContent = title;
   $("response").textContent = advice;
+  const [protect,notify] = {
+    unknown:["Keep routine precautions in place. Missing reports are not evidence of safety.",
+      "Do not describe an unverified signal as an aircraft. Record which sources were available."],
+    concern:["Avoid approaching the aircraft, its operator or any debris. Follow your site’s safety plan.",
+      "If you witness dangerous operation, contact local first responders. Explain what you saw and when."],
+    alert:["Follow official shelter or evacuation instructions. Do not delay to inspect the display.",
+      "Use official updates. When safe, tell the designated safety contact which warning you received."],
+    danger:["Leave immediate danger if safe to do so. Keep away from fallen objects and warn others from safety.",
+      "Contact local emergency services. Give your location, immediate hazards and known injuries. Follow dispatcher instructions."]
+  }[$("incident").value];
+  const rows = examples[$("exercise").value];
+  $("protect").textContent=protect;
+  $("notify").textContent=notify;
+  $("reviewNote").textContent={
+    quiet:"Record the visual observation separately. The radio report is absent.",
+    conflict:"Keep the conflicting accounts. Do not merge unrelated observations into one event.",
+    old:"Mark the image as historical. Record when the feed last updated.",
+    out:"Mark the interval as missing coverage. Recovery does not establish what happened during the gap.",
+    double:"Flag possible duplicates. Leave the aircraft count unknown.",
+    agree:"Preserve each source separately. Agreement does not establish identity or intent."
+  }[$("exercise").value];
+  $("practice").textContent=[
+    "TRAINING ONLY · SYNTHETIC REPORT", "Human input — "+$("incident").selectedOptions[0].text,
+    "Response — "+title, "Radio — "+rows[0], "Camera — "+rows[1], "Acoustic — "+rows[2],
+    "Limit — "+rows[3], "Review — "+$("reviewNote").textContent,
+    "Intent unknown. No report sent."
+  ].join("\n");
 }
 $("incident").onchange = incident;
 incident();
+
+function download(name, text, type) {
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text], {type}));
+  a.download=name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("saveBrief").onclick=()=>download("practice-only.txt",$("practice").textContent,"text/plain");
+$("runChecks").onclick=async()=>{
+  $("runChecks").disabled=true;
+  $("saveChecks").disabled=true;
+  $("checkRows").replaceChildren();
+  $("soak").textContent="";
+  const status=$("benchStatus");
+  status.textContent="Running…";
+  try {
+    const {runAcceptance}=await import("./acceptance.mjs");
+    const start=performance.now();
+    const report=await runAcceptance(async(n,total)=>{
+      status.textContent="Checking "+Math.round(n/total*100)+"%";
+      await new Promise(done=>setTimeout(done,0));
+    });
+    report.elapsedMs=Math.round(performance.now()-start);
+    const passed=report.cases.filter(c=>c.passed).length;
+    status.textContent=passed+" of "+report.cases.length+" passed";
+    for (const c of report.cases) {
+      const item=document.createElement("details"), label=document.createElement("summary");
+      label.textContent=(c.passed?"PASS · ":"FAIL · ")+c.name;
+      item.className=c.passed?"ok":"failed";
+      item.open=!c.passed;
+      item.append(label);
+      for (const [name,values] of [["Expected",c.expected],["Observed",c.observed]]) {
+        const line=document.createElement("p");
+        line.textContent=name+" — "+values.join(" → ");
+        item.append(line);
+      }
+      if(c.id==="soak")item.append("Blocks accepted · unexpected states · timestamps retained · correct order");
+      $("checkRows").append(item);
+    }
+    const {blocks, simulatedSeconds, retained, historyBytes}=report.soak;
+    $("soak").textContent=blocks.toLocaleString()+" blocks · "+simulatedSeconds/3600+" simulated hours · "+
+      report.elapsedMs+" ms elapsed · "+retained+" timestamps retained ("+historyBytes+" bytes of history).";
+    $("saveChecks").onclick=()=>download("virtual-receiver.json",JSON.stringify(report,null,2),"application/json");
+    $("saveChecks").disabled=false;
+  } catch {status.textContent="Test incomplete. Reload the complete demo and retry.";}
+  finally {$("runChecks").disabled=false;}
+};

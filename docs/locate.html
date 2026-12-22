@@ -106,10 +106,10 @@
     </aside>
   </div>
 
-  <section class="exercise" aria-labelledby="reviewTitle">
+  <section id="response-review" class="exercise" aria-labelledby="reviewTitle">
     <div class="reviewHead">
       <div><div class="kicker">Independent exercise · Synthetic reports</div>
-        <h2 id="reviewTitle">What does the evidence support?</h2></div>
+        <h2 id="reviewTitle">Protective response</h2></div>
       <label>Test case <select id="exercise">
         <option value="quiet">No radio report</option>
         <option value="conflict">Conflicting reports</option>
@@ -132,6 +132,16 @@
       </label>
       <div aria-live="polite"><strong id="severity"></strong><p id="response"></p></div>
     </div>
+    <div class="responseSteps">
+      <div><b>01 · Protect people</b><p id="protect"></p></div>
+      <div><b>02 · Report safely</b><p id="notify"></p></div>
+      <div><b>03 · Review the record</b><p id="reviewNote"></p></div>
+    </div>
+    <details class="handoff"><summary>Practice an incident report</summary>
+      <p>Keep observations separate from interpretation. This local practice record uses the selected examples only. It does not contact anyone.</p>
+      <pre id="practice"></pre>
+      <button id="saveBrief" type="button">Save practice record</button>
+    </details>
     <p>Aircraft intent remains unknown in every case. This exercise cannot send a report, issue an alert or control any equipment.</p>
     <details><summary>Safety response and limits</summary>
       <p>Follow official alerts and local emergency procedures. Never use silence on this display as an all-clear. If there is immediate danger, seek safety and contact local emergency services. Do not approach a fallen aircraft or debris.</p>
@@ -139,6 +149,22 @@
       <a href="https://www.faa.gov/uas/contact_us/report_uas_sighting">FAA reporting guidance</a> ·
       <a href="https://www.faa.gov/sites/faa.gov/files/uas/resources/c_uas/Interagency_Legal_Advisory_on_UAS_Detection_and_Mitigation_Technologies.pdf">US interagency legal advisory</a> ·
       <a href="https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty">Ukraine emergency guidance</a>
+    </details>
+  </section>
+  <section class="exercise" id="acceptance" aria-labelledby="benchTitle">
+    <div class="reviewHead">
+      <div><div class="kicker">Virtual hardware · No device required</div>
+        <h2 id="benchTitle">Receiver acceptance tests</h2></div>
+      <button type="button" id="runChecks">Run checks</button>
+    </div>
+    <p>Inject sample, clock and connection faults into a virtual receiver. A pass means the software handled the fixture as expected. “Ready” means the input passed the checks. It says nothing about airspace safety.</p>
+    <div class="benchStatus"><strong id="benchStatus" role="status">Not run</strong>
+      <button id="saveChecks" type="button" disabled>Save JSON</button></div>
+    <div id="checkRows"></div>
+    <p id="soak"></p>
+    <details><summary>What does this test?</summary>
+      <p>The bench runs the same blank and overload checks as the browser test bench. The transport, reconnects and power cycles are synthetic. Each block has 100 sample pairs. Two valid blocks restore input readiness. The exercise rejects clock offsets above 50 ms and expires data after 500 ms. Those limits are fixture choices.</p>
+      <p>The continuous run advances simulated time in 100 ms steps. It checks a fixed-size timestamp history. A real endurance test still needs hardware, wall-clock exposure, thermal and power measurements, and independent observations.</p>
     </details>
   </section>
   <details class="setup">
