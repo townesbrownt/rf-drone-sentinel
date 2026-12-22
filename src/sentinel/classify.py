@@ -113,7 +113,9 @@ MIN_EVIDENCE = 4.0  # alignment must be less likely than 1 in 10^4 by chance; ch
 
 
 def clock_evidence(dets):
-    """Test each burst against every published ELRS packet clock. Return (N, 3): evidence, channels, mode index.
+    """Test each burst against every published ELRS packet clock.
+
+    Return (N, 5): evidence, channels, mode index, earlier candidates on this burst's grid, all earlier candidates.
 
     For one mode, candidates are bursts with that mode's packet length and bandwidth. If traffic were random,
     each earlier candidate would land on this burst's packet grid with probability 2 * CLOCK_TOL_S / interval, so
@@ -124,7 +126,7 @@ def clock_evidence(dets):
     e = np.array([d.stop_s for d in dets])
     f = np.array([d.freq_hz for d in dets])
     bw = np.array([d.bw_hz for d in dets])
-    out = np.zeros((len(dets), 3))
+    out = np.zeros((len(dets), 5))
     out[:, 2] = -1
     for mi, m in enumerate(ELRS_MODES.values()):
         per = m["interval"]
@@ -141,12 +143,16 @@ def clock_evidence(dets):
             ev = -binom.logsf(len(on_grid) - 1, len(j), 2 * CLOCK_TOL_S / per) / np.log(10)
             if ev > out[i, 0]:
                 # 600 kHz is the ELRS channel spacing, so a jittery frequency estimate is not a new channel
-                out[i] = ev, len(np.unique(np.round(f[np.r_[on_grid, i]] / 600e3))), mi
+                out[i] = ev, len(np.unique(np.round(f[np.r_[on_grid, i]] / 600e3))), mi, len(on_grid), len(j)
     return out
 
 
 def tracked(dets):
     """Packet-clock tracker: "elrs" if the burst sits on an ELRS packet clock too regular to be chance and the
     link has been seen on 2+ channels. Needs no training."""
-    c = clock_evidence(dets)
+    return decided(clock_evidence(dets))
+
+
+def decided(c):
+    """The tracker's decision for each row of clock_evidence."""
     return np.where((c[:, 0] >= MIN_EVIDENCE) & (c[:, 1] >= 2), "elrs", "other")
