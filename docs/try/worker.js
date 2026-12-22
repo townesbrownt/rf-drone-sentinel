@@ -60,8 +60,19 @@ function receive(spec, settings, seconds, seed, show) {
     bursts.push(...det.push(i, q));
     show(det.screen, n * CHUNK / FS, bursts, health);
   }
-  return { sent, total, push, finish: () => score(sent, health, bursts, total) };
+  return { sent, total, push, finish: () => ({ ...score(sent, health, bursts, total), bursts: bursts.map(b => detail(b, spec)) }) };
 }
+
+// A burst for the page: when and where, and what the tracker counted. Times are scene seconds.
+function detail(b, spec) {
+  const t0 = b.start * FRAME_S;
+  return { t0, t1: t0 + b.length * FRAME_S, lo: b.lo, hi: b.hi, bw: (b.hi - b.lo + 1) * FS / 256, mode: spec.modes[b.mode]?.name ?? null,
+    drone: b.drone, alert: b.alert, closed: b.closed, hits: b.hits, tested: b.tested, need: b.need, hopped: b.hopped };
+}
+
+// The tracker's constants in seconds, for the page's packet clock
+const clockRule = s => ({ tol_s: s.tol * s.tick * 1e-6, context_s: s.window * FRAME_S,
+  modes: Object.fromEntries(s.modes.map(m => [m.name, { interval: m.interval * s.tick * 1e-6 }])), tick_s: s.tick * 1e-6 });
 
 function score(sent, health, bursts, total) {
   // Packets still on air when the round stops never get the chance to be recognised, so they do not count.
@@ -123,18 +134,30 @@ export function pipeline(spec, { settings, seconds, seed }, show, Source = Worke
   });
 }
 
-function rgba(screen) {
-  const px = screen.picture(), out = new Uint32Array(px.length);
+function rgba(screen, last, lit) {
+  const px = screen.picture(undefined, last, lit), out = new Uint32Array(px.length);
   for (let n = 0; n < px.length; n++) out[n] = 0xFF000000 | (px[n] & 15) * 17 << 16 | (px[n] >> 4 & 15) * 17 << 8 | (px[n] >> 8) * 17;
   return out.buffer;
 }
 
+// Messages: nothing (draw the idle screen), a round to play, { quiet } for the verdict alone, or { rewind: row } to redraw
+// the last round's screen as it was at that row.
+let played = null;
 if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
   try {
+    if (data && "rewind" in data) {
+      if (!played) return;
+      const last = Math.max(0, Math.min(played.screen.rows.length - 1, data.rewind)), frame = last * 32 + 31, { window } = played.screen.c;
+      const b = rgba(played.screen, last, played.alerts.some(a => a <= frame && frame - a < window));
+      postMessage({ picture: b, row: last }, [b]);
+      return;
+    }
     const s = await (loaded ??= load().catch(error => { loaded = null; throw error; }));
-    if (!data) { const b = rgba(new Detector(s).screen); postMessage({ picture: b, idle: true }, [b]); return; }
+    if (!data) { const b = rgba(new Detector(s).screen); postMessage({ picture: b, idle: true, rule: clockRule(s) }, [b]); return; }
+    if (data.quiet) { postMessage({ result: play(s, data.settings, data.seconds, data.seed) }); return; }
     let due = 0;
     const show = (screen, t, bursts, health) => {
+      played = { screen, alerts: [] };
       if (performance.now() < due && t < data.seconds) return;
       due = performance.now() + 40;  // at most 25 pictures a second
       const b = rgba(screen);
@@ -143,6 +166,7 @@ if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
     const buffered = !data.serial && typeof Worker !== "undefined" && data.seconds > 0
       ? await pipeline(s, data, show) : null;
     const result = buffered ?? play(s, data.settings, data.seconds, data.seed, show);
+    played.alerts = result.bursts.filter(b => b.alert).map(b => b.closed);
     postMessage({ result, pipeline: buffered ? "buffered" : "serial", channelizer: s.simd ? "SIMD" : "JS" });
   } catch (e) { postMessage({ error: String(e) }); }
 };

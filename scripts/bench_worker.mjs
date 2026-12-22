@@ -1,9 +1,7 @@
 // node scripts/bench_worker.mjs URL-of-docs/ [directory containing playwright-core]
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { launch } from "./browser.mjs";
 import assert from "node:assert/strict";
-const { chromium } = createRequire(resolve(process.argv[3] || ".", "package.json"))("playwright-core");
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await launch(process.argv[3]);
 try {
   let expected;
   for (const enabled of [false, true]) {

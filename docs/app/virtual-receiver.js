@@ -1,5 +1,5 @@
 // Synthetic transport contract. These timing limits are test fixtures, not hardware specifications.
-import { CaptureHealth } from "./try/health.js";
+import { CaptureHealth } from "../try/health.js";
 
 const BLOCK = 100, HISTORY = 64, INTERVAL = 100;
 const good = new Int16Array(BLOCK).fill(1), zero = new Int16Array(BLOCK);

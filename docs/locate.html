@@ -3,186 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rf-drone-sentinel: locating drones and pilots (simulation)</title>
-<style>
-  /* "Bench instrument" theme (Copper palette), as docs/index.html and scripts/theme.py. The two links use the
-     scene-figure copper and blue (scripts/theme.py SCENE_KINDS), checked for colour-blind separation on --bg. */
-  :root { --bg: #14100C; --panel: #211A14; --line: #4A3C30; --text: #F5EDE4; --muted: #B8A898;
-          --l0: #E8763A; --l1: #4D8FE0; --truth: #6FB7A7; --sensor: #F5EDE4; --rule: #D07A45;
-          --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-          --display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 var(--mono); }
-  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
-  h1 { font: 700 40px/1.05 var(--display); text-transform: uppercase; margin: 0 0 14px; padding-bottom: 14px;
-       border-bottom: 2px solid var(--rule); display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
-  .badge { border: 1.5px solid var(--text); color: var(--text); font: 600 12px/1 var(--mono); letter-spacing: 0.16em; padding: 7px 12px; }
-  .lede { color: var(--muted); margin: 0 0 24px; max-width: 860px; }
-  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
-  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
-  .scope { background: var(--panel); border: 1px solid var(--line); padding: 10px; }
-  canvas { display: block; width: 100%; height: auto; background: var(--bg); }
-  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 12px;
-              letter-spacing: 0.08em; text-transform: uppercase; }
-  button, select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 0;
-                   padding: 7px 14px; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-  button#play { background: var(--rule); border-color: var(--rule); color: var(--bg); font-weight: 600; min-width: 92px; }
-  button:hover, select:hover { border-color: var(--muted); }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--truth); outline-offset: 2px; }
-  label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
-  input[type=checkbox] { accent-color: var(--rule); width: 15px; height: 15px; }
-  input[type=range] { width: 170px; accent-color: var(--rule); }
-  .side { display: flex; flex-direction: column; gap: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--line); padding: 14px 16px; }
-  .card h2 { font: 400 11px/1.4 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-  .k { color: var(--muted); font-size: 12px; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; font-size: 13px; }
-  .legend div { font-size: 13px; padding: 3px 0; }
-  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
-  footer { color: var(--muted); font-size: 12.5px; margin-top: 28px; max-width: 900px; border-top: 1px solid var(--line); padding-top: 6px; }
-  footer b { color: var(--text); }
-  a { color: var(--truth); }
-  a:hover { color: var(--text); }
-</style>
-<link rel="stylesheet" href="instrument.css">
-<link rel="stylesheet" href="tracks.css">
+<title>Flight tracks: RF Drone Sentinel</title>
+<meta name="description" content="Simulated receivers locate two drones and their pilots’ handsets from the arrival times of the same packets.">
+<meta property="og:title" content="Flight tracks: RF Drone Sentinel">
+<meta property="og:description" content="Simulated receivers locate two drones and their pilots’ handsets from the arrival times of the same packets.">
+<meta property="og:image" content="https://townesbrownt.github.io/rf-drone-sentinel/img/monitor.png">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="sentinel.css">
 </head>
-<body class="locate">
+<body>
 <main>
-  <div class="topline">
-    <div class="brand"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</div>
-    <nav aria-label="Simulations">
-      <a href="index.html">Band monitor</a>
+  <header class="topline">
+    <a class="brand" href="index.html"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Monitor</a>
       <a href="try.html">Test bench</a>
-      <a href="locate.html" aria-current="page">Sensor map</a>
+      <a href="checks.html"><span>Receiver </span>checks</a>
+      <a href="locate.html" aria-current="page"><span>Flight </span>tracks</a>
+      <a href="response.html"><span>Response </span>drill</a>
     </nav>
-  </div>
-  <header class="sheet">
-    <div>
-      <div class="kicker">03 / Simulation &nbsp; • &nbsp; Receive only</div>
-      <h1>Flight tracks</h1>
-      <p class="lede">Follow two simulated drones and their pilots’ handsets. Five receivers estimate each transmitter’s position. A handset is a proxy for its pilot.</p>
-    </div>
-    <img src="plate.svg" width="480" height="158" alt="">
   </header>
+  <div class="intro">
+    <h1>Find the pilot, not just the drone</h1>
+    <p>Five simulated receivers hear each packet at slightly different times. Those differences place the drone and the handset that controls it. A handset is a proxy for its pilot.</p>
+  </div>
 
   <div class="stage">
-    <section class="scope" aria-label="Map">
-      <div class="experiment">
+    <div class="stack">
+    <section class="screen" aria-label="Map">
+      <div class="controls" style="margin:0 0 12px">
         <label>Scenario <select id="scenario">
           <option value="both">Two active links</option>
           <option value="gap">Telemetry gap</option>
           <option value="silent">Silent flight</option>
           <option value="single">Single receiver</option>
         </select></label>
-        <p id="explain" aria-live="polite"></p>
+        <label>Focus <select id="focusLink"><option value="all">Both links</option><option value="0">Link 1</option><option value="1">Link 2</option></select></label>
+        <span id="source">Loading tracks</span><output id="clockText" style="margin-left:auto"></output>
       </div>
-      <div class="toolbar"><strong>SIMULATION</strong><span id="source">Loading tracks…</span><span id="clock"></span></div>
+      <p id="explain" class="note" aria-live="polite"></p>
       <div class="viewport"><canvas id="map" tabindex="0" width="1200" height="860" role="img"
               aria-label="Map of five sensors, two pilots and two drones, with estimated positions and uncertainty ellipses"></canvas>
-      <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="home">Fit</button></div></div>
+      <div class="zoom"><button id="plus" type="button" aria-label="Zoom in">+</button><button id="minus" type="button" aria-label="Zoom out">−</button><button id="home" type="button">Fit</button></div></div>
       <div class="controls">
-        <button id="play" type="button">Pause</button>
+        <button id="play" class="primary" type="button">Pause</button>
         <label>Speed
-          <select id="speed"><option value="0.25">1/4x</option><option value="1" selected>1x</option><option value="3">3x</option></select></label>
+          <select id="speed"><option value="0.25">1/4</option><option value="1" selected>1</option><option value="3">3</option></select></label>
         <label class="seek">Time <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scenario time"></label>
-        <label>Focus <select id="focusLink"><option value="all">Both links</option><option value="0">Link 1</option><option value="1">Link 2</option></select></label>
       </div>
-      <div class="controls layers">
+      <div class="controls">
         <label><input id="truth" type="checkbox"> Ground truth</label>
         <label><input id="hyp" type="checkbox"> Timing curves</label>
         <label><input id="raw" type="checkbox"> Raw fixes</label>
       </div>
-    </section>
-    <aside class="side">
-      <div class="card" id="c0"></div>
-      <div class="card" id="c1"></div>
-      <div class="card legend">
-        <h2>Reading the plot</h2>
-        <div>● Pilot handset &nbsp; ▲ Drone &nbsp; ◇ Receiver</div>
-        <div>Dashed lines pair transmitters. Ellipses show simulated 95% uncertainty. Sizes are semi-axes.</div>
-        <div>Drag to pan. Use + and − to zoom. Fit resets the view.</div>
+      <div class="key">
+        <div>● Handset</div><div>▲ Drone</div><div>◇ Receiver</div>
+        <div>Dashed lines pair a drone with its handset. Ellipses show 95% uncertainty. Drag to pan.</div>
       </div>
+    </section>
+      <div class="screen clock">
+        <h2>Packet clock</h2>
+        <div class="split">
+          <canvas id="clock" width="600" height="600" role="img" aria-label="Transmission times of one link’s handset and drone, wrapped around its packet interval"></canvas>
+          <div>
+            <div class="choice" role="radiogroup" aria-label="Link to follow">
+              <label><input type="radio" name="link" value="0" checked><span>Link 1</span></label>
+              <label><input type="radio" name="link" value="1"><span>Link 2</span></label>
+            </div>
+            <div class="why" id="why"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <aside class="stack">
+      <div class="block link-1" id="c0"></div>
+      <div class="block link-2" id="c1"></div>
     </aside>
   </div>
+  <section class="section columns">
+    <div><h3>How a position is found</h3><p>Each receiver keeps a short snippet of every burst. The snippets are lined up against the strongest one to a fraction of a sample, a least-squares solver finds the position, and a Kalman filter joins fixes into tracks. See <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/src/sentinel/locate.py">locate.py</a> and the <a href="https://github.com/townesbrownt/rf-drone-sentinel#locating-drones-and-pilots-tdoa-simulation">measured errors</a>.</p></div>
+    <div><h3>What it needs</h3><p>At least four synchronized receivers at known positions must hear the same burst. One receiver can only say that a link is active. The FPGA design outputs video, alert and fault signals, not coordinates.</p></div>
+    <div><h3>What it leaves out</h3><p>This replay has no multipath, assumes 20 ns clock jitter and treats receiver positions as exact. The height of a drone is not shown because ground receivers measure it poorly. A drone with telemetry turned off sends nothing to locate on this link.</p></div>
+  </section>
 
-  <section id="response-review" class="exercise" aria-labelledby="reviewTitle">
-    <div class="reviewHead">
-      <div><div class="kicker">Independent exercise · Synthetic reports</div>
-        <h2 id="reviewTitle">Protective response</h2></div>
-      <label>Test case <select id="exercise">
-        <option value="quiet">No radio report</option>
-        <option value="conflict">Conflicting reports</option>
-        <option value="old">Delayed camera feed</option>
-        <option value="out">Sensor outage</option>
-        <option value="double">Possible duplicate</option>
-        <option value="agree">Consistent reports</option>
-      </select></label>
-    </div>
-    <p>These examples are separate from the map. No camera, microphone or receiver is connected. Each case tests how a reviewer handles uncertainty.</p>
-    <div id="reports" aria-live="polite"></div>
-    <div class="incident">
-      <label>Simulated human report
-        <select id="incident">
-          <option value="unknown">No incident reported</option>
-          <option value="concern">Safety concern reported</option>
-          <option value="alert">Official warning received</option>
-          <option value="danger">Immediate danger or injury</option>
-        </select>
-      </label>
-      <div aria-live="polite"><strong id="severity"></strong><p id="response"></p></div>
-    </div>
-    <div class="responseSteps">
-      <div><b>01 · Protect people</b><p id="protect"></p></div>
-      <div><b>02 · Report safely</b><p id="notify"></p></div>
-      <div><b>03 · Review the record</b><p id="reviewNote"></p></div>
-    </div>
-    <details class="handoff"><summary>Practice an incident report</summary>
-      <p>Keep observations separate from interpretation. This local practice record uses the selected examples only. It does not contact anyone.</p>
-      <pre id="practice"></pre>
-      <button id="saveBrief" type="button">Save practice record</button>
-    </details>
-    <p>Aircraft intent remains unknown in every case. This exercise cannot send a report, issue an alert or control any equipment.</p>
-    <details><summary>Safety response and limits</summary>
-      <p>Follow official alerts and local emergency procedures. Never use silence on this display as an all-clear. If there is immediate danger, seek safety and contact local emergency services. Do not approach a fallen aircraft or debris.</p>
-      <p>When safe, document the time, what was actually observed and which sources were unavailable. Leave intervention to authorized responders.</p>
-      <a href="https://www.faa.gov/uas/contact_us/report_uas_sighting">FAA reporting guidance</a> ·
-      <a href="https://www.faa.gov/sites/faa.gov/files/uas/resources/c_uas/Interagency_Legal_Advisory_on_UAS_Detection_and_Mitigation_Technologies.pdf">US interagency legal advisory</a> ·
-      <a href="https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty">Ukraine emergency guidance</a>
-    </details>
-  </section>
-  <section class="exercise" id="acceptance" aria-labelledby="benchTitle">
-    <div class="reviewHead">
-      <div><div class="kicker">Virtual hardware · No device required</div>
-        <h2 id="benchTitle">Receiver acceptance tests</h2></div>
-      <button type="button" id="runChecks">Run checks</button>
-    </div>
-    <p>Inject sample, clock and connection faults into a virtual receiver. A pass means the software handled the fixture as expected. “Ready” means the input passed the checks. It says nothing about airspace safety.</p>
-    <div class="benchStatus"><strong id="benchStatus" role="status">Not run</strong>
-      <button id="saveChecks" type="button" disabled>Save JSON</button></div>
-    <div id="checkRows"></div>
-    <p id="soak"></p>
-    <details><summary>What does this test?</summary>
-      <p>The bench runs the same blank and overload checks as the browser test bench. The transport, reconnects and power cycles are synthetic. Each block has 100 sample pairs. Two valid blocks restore input readiness. The exercise rejects clock offsets above 50 ms and expires data after 500 ms. Those limits are fixture choices.</p>
-      <p>The continuous run advances simulated time in 100 ms steps. It checks a fixed-size timestamp history. A real endurance test still needs hardware, wall-clock exposure, thermal and power measurements, and independent observations.</p>
-    </details>
-  </section>
-  <details class="setup">
-    <summary>Receiver setup and limits</summary>
-    <p>This replay uses a saved simulation. It updates as each estimate arrives in scenario time. Choose Telemetry gap to hide drone fixes for five seconds. A hollow marker shows the last known position and the distance readout pauses until a new fix arrives.</p>
-    <p>One receiver can observe radio activity in its own band. This location model needs at least four synchronized receivers with known positions hearing the same burst. The FPGA currently outputs video, alert and fault signals. It has no coordinate output.</p>
-    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/receiver-setup.md">Receiver setup guide</a>
-  </details>
   <footer>
-    <p><b>How it works.</b> In this simulation each sensor keeps a short snippet of every burst it detects. The snippets are cross-correlated against the
-      strongest sensor's, the peak is refined to a fraction of a sample, and a weighted least-squares solver finds the position. A
-      Kalman filter turns fixes into tracks. The model pairs tracks because simulated telemetry lands on its own handset's packet
-      clock, and the busier track of a pair is the pilot. See <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/src/sentinel/locate.py">locate.py</a> and the simulation results in the <a href="https://github.com/townesbrownt/rf-drone-sentinel#locating-drones-and-pilots-tdoa-simulation">README</a>.</p>
-    <p><b>Limits.</b> The simulation uses no multipath, assumes 20 ns clock jitter and treats receiver positions as exact. Ground sensors cannot measure altitude well, so only the horizontal position is shown. A drone with telemetry turned
-      off sends nothing to locate on this link. Nothing here transmits or decodes a packet.</p>
-    <p><a href="index.html">Back to the band detector demo</a></p>
+    <span>Simulated signals. Receive only.</span>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel">Code and results</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/design-log.md">Design log</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/receiver-setup.md">Run it offline</a>
   </footer>
 </main>
-<script type="module" src="tracks-view.mjs"></script>
+<script type="module" src="app/map.js"></script>
 </body>
 </html>

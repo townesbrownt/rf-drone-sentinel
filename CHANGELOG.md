@@ -4,6 +4,18 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### One instrument, five pages
+- Rebuilt every demo page on one stylesheet, one set of shared modules and one menu: Monitor, Test bench, Receiver checks, Flight tracks and Response drill. Receiver checks and the response drill moved out of the map page. Old links still work.
+- Added the packet clock, a dial that shows the rhythm the detector looks for. It appears on the monitor, the test bench and the flight tracks.
+- Select any burst on the monitor or test bench to see why it was or wasn't called a drone, with the counts the detector used.
+- Added to the test bench: rewind, links that reproduce a round, and **Find its limit**, which measures recognition against signal strength for your settings.
+- Added optional sound to the monitor: one tick per detected drone packet. It is off by default.
+- Replaced the offline map with an offline copy of the whole site, including the live test bench (`scripts/pack_site.py`).
+- The monitor now downloads 318 KB instead of 512 KB, before compression. The waterfall image is stored losslessly in 88 KB instead of 211 KB.
+- Arrow keys step through every burst on screen, and screen readers hear why the selected one was or wasn't called.
+- Removed the animation library, the decorative artwork, two stylesheets and the single-page packer and checker.
+- CI now opens every page in Chrome at three widths, online and offline.
+
 ### Added
 - Run virtual receiver fault and recovery checks online, offline or from Node.js. Export the expected and observed results.
 - Practice protective responses and save a synthetic incident record with separate source observations and uncertainties.

@@ -1,10 +1,17 @@
-import { atTime, scenario, snapshot, separation } from "./tracks.mjs";
-const $ = id => document.getElementById(id);
+// Flight tracks: draws the saved location study and shows how the packet clock pairs each drone with its handset.
+import { $, C, MONO, params, rgba, say, textScale } from "./page.js";
+import { beat } from "./evidence.js";
+import { drawClock, explain } from "./packet-clock.js";
+import { player } from "./player.js";
+import { atTime, scenario, snapshot, separation } from "./replay.js";
+
+// These parts used to sit below the map. Old links still arrive here.
+const MOVED = { "#acceptance": "checks.html", "#response-review": "response.html" };
+if (MOVED[location.hash]) location.replace(MOVED[location.hash]);
+
 const cv = $("map"),
   ctx = cv.getContext("2d");
-const COL = ["#ff9156", "#78b6ff"],
-  TRUTH = "#6FB7A7";
-const MONO = '"IBM Plex Mono", ui-monospace, monospace';
+const COL = C.links, TRUTH = C.teal, CLOCK_SPAN_S = 2, CLOCK_TOL_S = 80e-6;
 const W = cv.width,
   H = cv.height;
 let PX = H / 3350,
@@ -14,18 +21,9 @@ let PX = H / 3350,
   pointer = null;
 const X = e => W / 2 + (e - east) * PX,
   Y = n => H / 2 - (n - north) * PX;
-let D,
-  normal,
-  t = 0,
-  playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-let last = null,
-  pending = 0,
-  stamp = -1;
+let D, normal, playback, t = 0, stamp = -1, clocked = 0;
+const schedule = () => playback?.redraw();
 const visible = i => active === -1 || active === i;
-function rgba(hex, a) {
-  const v = parseInt(hex.slice(1), 16);
-  return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a})`;
-}
 
 function ell(e, n, a, b, ang, fill, stroke) {
   ctx.save();
@@ -53,12 +51,13 @@ function truthAt(link, time) {
 }
 
 function drawBase() {
-  ctx.fillStyle = "#141a19";
+  const size = 15 * textScale(cv);
+  ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
-  ctx.font = `16px ${MONO}`;
+  ctx.font = `${size}px ${MONO}`;
   const step = PX > 3 ? 50 : PX > 1 ? 100 : PX > 0.5 ? 250 : 500;
   for (let v = -5000; v <= 5000; v += step) {
-    ctx.strokeStyle = v ? "#25332f" : "#46584d";
+    ctx.strokeStyle = rgba(C.line, v ? 0.45 : 1);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(X(v), 0);
@@ -66,11 +65,12 @@ function drawBase() {
     ctx.moveTo(0, Y(v));
     ctx.lineTo(W, Y(v));
     ctx.stroke();
-    ctx.fillStyle = "#92a49b";
-    if (X(v) > 80 && X(v) < W - 75) ctx.fillText(v + " E", X(v) + 6, H - 10);
-    if (Y(v) > 35 && Y(v) < H - 45) ctx.fillText(v + " N", 10, Y(v) - 6);
+    ctx.fillStyle = C.muted;
+    const crowded = step * PX < 6 * size && (v / step) % 2;
+    if (!crowded && X(v) > 6.5 * size && X(v) < W - 5.5 * size) ctx.fillText(v + " E", X(v) + 6, H - 10);
+    if (Y(v) > 3.4 * size && Y(v) < H - 3 * size) ctx.fillText(v + " N", 10, Y(v) - 6);
   }
-  ctx.strokeStyle = "#6b8177";
+  ctx.strokeStyle = C.muted;
   ctx.setLineDash([3, 9]);
   ctx.beginPath();
   D.sensors.forEach((s, i) => (i ? ctx.lineTo(X(s.e), Y(s.n)) : ctx.moveTo(X(s.e), Y(s.n))));
@@ -80,21 +80,20 @@ function drawBase() {
   for (const s of D.sensors) {
     const x = X(s.e),
       y = Y(s.n);
-    ctx.fillStyle = "#f6edd8";
+    ctx.fillStyle = C.text;
     ctx.beginPath();
     ctx.moveTo(x, y - 9);
     ctx.lineTo(x + 9, y);
     ctx.lineTo(x, y + 9);
     ctx.lineTo(x - 9, y);
     ctx.fill();
-    ctx.font = `18px ${MONO}`;
-    ctx.fillText(s.name + " · " + s.h + " m", x + 15, y + 6);
+    ctx.font = `${size * 1.15}px ${MONO}`;
+    ctx.fillText(textScale(cv) > 1.6 ? s.name : `${s.name} (${s.h} m)`, x + 15, y + 6);  // mast height, where it fits
   }
-  ctx.fillStyle = "#f5ede4";
-  ctx.font = `bold 18px ${MONO}`;
-  ctx.fillText("↑ N", 16, 25);
-  ctx.fillRect(89, 15, step * PX, 3);
-  ctx.fillText(step + " m", 100 + step * PX, 23);
+  ctx.fillStyle = C.text;
+  ctx.fillText("↑ N", 14, 8 + size);
+  ctx.fillRect(14 + 4 * size, 4 + size * 0.7, step * PX, 3);
+  ctx.fillText(step + " m", 24 + 4 * size + step * PX, 8 + size);
 }
 
 function draw() {
@@ -172,7 +171,7 @@ function draw() {
       if (!pair[role]) continue;
       const { h, k, tr, stale } = pair[role],
         air = role === "drone";
-      const c = stale ? "#c1b9a9" : color,
+      const c = stale ? C.muted : color,
         x = X(h[1]),
         y = Y(h[2]);
       if (air) {
@@ -189,7 +188,7 @@ function draw() {
       if (!stale) ell(h[1], h[2], h[3], h[4], h[5], rgba(c, 0.18), c);
       ctx.strokeStyle = c;
       ctx.lineWidth = 3;
-      ctx.fillStyle = stale ? "#141a19" : c;
+      ctx.fillStyle = stale ? C.bg : c;
       ctx.beginPath();
       if (air) {
         ctx.moveTo(x, y - 12);
@@ -200,28 +199,29 @@ function draw() {
       ctx.fill();
       ctx.stroke();
       if (x < 0 || y < 0 || x > W || y > H) continue;
-      const label = (stale ? "LAST " : "") + (air ? "DRONE " : "HANDSET ") + (i + 1);
-      ctx.font = `bold ${cv.clientWidth < 550 ? 27 : 21}px ${MONO}`;
+      const label = (stale ? "last seen: " : "") + (air ? "drone " : "handset ") + (i + 1);
+      const size = 19 * textScale(cv);
+      ctx.font = `${size}px ${MONO}`;
       const len = ctx.measureText(label).width;
       const lx = Math.max(8, Math.min(W - len - 8, x - len / 2)),
-        ly = y < 60 ? y + 43 : y - 25;
-      ctx.fillStyle = "#101615ed";
-      ctx.fillRect(lx - 5, ly - 24, len + 10, 31);
+        ly = y < 3 * size ? y + 2.1 * size : y - 1.2 * size;
+      ctx.fillStyle = rgba(C.bg, 0.92);
+      ctx.fillRect(lx - 5, ly - size, len + 10, size * 1.4);
       ctx.fillStyle = c;
       ctx.fillText(label, lx, ly);
     }
   }
   const tenth = Math.floor(t * 10);
-  if (!playing || stamp !== tenth) {
+  if (!playback?.playing || stamp !== tenth) {
     est.forEach((pair, i) => panel(i, pair));
-    $("clock").textContent = "t = " + t.toFixed(1) + " s";
+    clock();
+    $("clockText").textContent = t.toFixed(1) + " s";
     $("source").textContent =
       D.sensors.length === 1
         ? "1 receiver"
         : $("scenario").value === "gap" && t >= 7 && t < 12
           ? "Telemetry gap"
           : "5 receivers";
-    $("scrub").value = Math.round((t / D.duration_s) * 1000);
     stamp = tenth;
   }
 }
@@ -232,7 +232,7 @@ function panel(i, pair) {
   if (el.hidden) return;
   const link = D.links[i];
   const out = [
-    `<h2 style="color:${i ? "#204f9a" : "#ac381a"}">Link ${i + 1}<small>ELRS · ${link.mode.replace("lora", "")} Hz</small></h2>`,
+    `<div class="head"><h2>Link ${i + 1}</h2><span>${link.mode.replace("lora", "")} packets a second</span></div>`,
   ];
   const row = (label, value) =>
     out.push(`<div class="row"><span class="k">${label}</span><span>${value}</span></div>`);
@@ -245,7 +245,7 @@ function panel(i, pair) {
     );
     if (!item) continue;
     const { h, speed, stale } = item;
-    row(stale ? "Last fix (m)" : "Position (m)", Math.round(h[1]) + " E · " + Math.round(h[2]) + " N");
+    row(stale ? "Last fix (m)" : "Position (m)", Math.round(h[1]) + " E, " + Math.round(h[2]) + " N");
     row("95% semi-axes", h[3].toFixed(1) + " × " + h[4].toFixed(1) + " m");
     if (air) row("Speed", speed === null ? "—" : speed.toFixed(1) + " m/s");
     if ($("truth").checked) {
@@ -262,22 +262,24 @@ function panel(i, pair) {
   }
 }
 
-function schedule() {
-  if (D && !document.hidden && !pending) pending = requestAnimationFrame(frame);
+// Both ends of a link share one clock. A fix carries its burst's time, so the drone's replies land on the handset's beat.
+function clock() {
+  const link = D.links[clocked], interval = 1 / +link.mode.replace("lora", ""), color = COL[clocked], marks = [];
+  let handset = null, drone = 0;
+  for (let i = atTime(D.fixes, t); i >= 0 && t - D.fixes[i][0] < CLOCK_SPAN_S; i--) {
+    const [t0, , , , , , of, air] = D.fixes[i], mine = of === clocked;
+    if (mine && air) drone++;
+    if (mine && !air) handset ??= t0;
+    marks.push({ t0, colour: !mine ? C.muted : air ? C.text : color, size: mine && air ? 11 : 5, alpha: mine ? (air ? 1 : 0.6) : 0.35 });
+  }
+  marks.sort((a, b) => a.size - b.size);
+  drawClock($("clock"), { interval, tol: CLOCK_TOL_S, now: t, span: CLOCK_SPAN_S, marks, hands: handset === null ? [] : [{ t0: handset, colour: color }] });
+  explain($("why"), handset === null ? ["No packets located", "With no position fixes there is nothing to pair."]
+    : drone ? ["Same beat, so same link", `The drone’s ${drone === 1 ? "reply lands" : `${drone} replies land`} on the handset’s ${beat(interval)} beat. That is how the two positions are paired. Pale dots belong to the other link.`]
+    : ["Handset only", `The handset keeps its ${beat(interval)} beat, but no reply from the drone has been located in the last ${CLOCK_SPAN_S} seconds.`]);
 }
-function frame(now) {
-  pending = 0;
-  if (last !== null && playing) t = (t + ((now - last) / 1000) * Number($("speed").value)) % D.duration_s;
-  last = now;
-  draw();
-  if (playing) schedule();
-}
-function pause(value) {
-  playing = !value;
-  last = null;
-  $("play").textContent = playing ? "Pause" : "Play";
-  schedule();
-}
+for (const input of document.querySelectorAll("input[name=link]")) input.onchange = () => { clocked = +input.value; stamp = -1; schedule(); };
+
 function fit() {
   east = north = 0;
   PX = H / 3350;
@@ -315,6 +317,7 @@ $("minus").onclick = () => zoom(1 / 1.5);
 $("home").onclick = fit;
 $("focusLink").onchange = e => {
   active = e.target.value === "all" ? -1 : +e.target.value;
+  if (active >= 0) document.querySelector(`input[name=link][value="${clocked = active}"]`).checked = true;
   fit();
 };
 cv.onwheel = e => {
@@ -350,13 +353,6 @@ cv.onkeydown = e => {
     clamp();
   }
 };
-$("play").onclick = () => pause(playing);
-$("scrub").oninput = e => {
-  if (D) {
-    t = (e.target.value / 1000) * D.duration_s;
-    pause(true);
-  }
-};
 for (const id of ["truth", "hyp", "raw"])
   $(id).onchange = () => {
     stamp = -1;
@@ -376,8 +372,7 @@ function changeScenario(jump) {
   }[mode];
   cv.setAttribute("aria-label", "Simulated receiver map. " + $("explain").textContent);
   if (jump && mode === "gap") {
-    t = 9.5;
-    pause(true);
+    playback.seek(t = 9.5);
   }
   if (jump) {
     active = -1;
@@ -387,144 +382,16 @@ function changeScenario(jump) {
   fit();
 }
 $("scenario").onchange = () => changeScenario(true);
-document.addEventListener("visibilitychange", () => {
-  last = null;
-  schedule();
-});
-window.addEventListener("resize", schedule);
-const q = new URLSearchParams(location.search);
 try {
   const response = await fetch("demo/locate.json");
   if (!response.ok) throw Error("missing replay");
   normal = await response.json();
   changeScenario(false);
-  if (q.has("paused")) playing = false;
-  t = q.has("t") ? Math.min(D.duration_s, Math.max(0, Number(q.get("t")) || 0)) : playing ? 0 : 6;
+  playback = player({ duration: D.duration_s, still: 6, canvas: cv, draw(now) { t = now; draw(); } });
+  t = playback.t;
   active = $("focusLink").value === "all" ? -1 : +$("focusLink").value;
   fit();
-  pause(!playing);
-  document.fonts.ready.then(schedule);
 } catch {
-  $("source").textContent = "Replay unavailable";
-  $("c0").textContent = "Serve the complete docs folder over HTTP and reload.";
+  say("source", "Replay unavailable");
+  say("c0", "Could not load the saved tracks. Serve the docs folder over http, or build the offline copy.");
 }
-
-// Scripted review exercises only. These are not sensor inputs or a classifier.
-const examples = {
-  quiet: ["No report", "Object visible", "Wind noise",
-    "One visual observation. No radio report does not establish autonomous flight, identity or intent."],
-  conflict: ["Activity reported", "Object identified as a bird", "Inconclusive",
-    "Conflicting evidence. The radio report could be unrelated to the object in the image."],
-  old: ["No report", "Frozen frame · 30 s old", "Unavailable",
-    "Stale image. The last frame describes the past. Current conditions are unknown."],
-  out: ["Disconnected", "Unavailable", "Disconnected",
-    "Coverage unavailable. No source is reporting. Do not issue an all-clear."],
-  double: ["Two reports", "One object visible", "One sound reported",
-    "Count unknown. Multiple reports can describe the same object. The sound could have a different source."],
-  agree: ["Activity reported", "Aircraft visible", "Sound reported",
-    "Reports are consistent with an aircraft. They do not establish a common source, the flight mode or a threat."]
-};
-function review() {
-  const rows = examples[$("exercise").value];
-  const cells = ["Radio", "Camera", "Acoustic"].map((name,i) => {
-    const cell = document.createElement("div"), label = document.createElement("b");
-    label.textContent = name;
-    cell.append(label,rows[i]);
-    return cell;
-  });
-  const summary = document.createElement("p");
-  summary.textContent = rows[3];
-  $("reports").replaceChildren(...cells,summary);
-  incident();
-}
-$("exercise").onchange = review;
-review();
-
-// The human exercise is deliberately independent of the simulated instruments.
-function incident() {
-  const [title, advice] = {
-    unknown: ["Unassessed", "No incident information is available. This does not mean the area is clear."],
-    concern: ["Safety review", "Follow the site reporting procedure. Record only direct observations when safe. Do not approach or pursue anyone."],
-    alert: ["Official warning", "Follow the issuing authority’s instructions immediately. Do not wait for a sensor reading."],
-    danger: ["Emergency", "Get to safety and contact local emergency services as soon as it is safe. Stay away from debris."]
-  }[$("incident").value];
-  $("severity").textContent = title;
-  $("response").textContent = advice;
-  const [protect,notify] = {
-    unknown:["Keep routine precautions in place. Missing reports are not evidence of safety.",
-      "Do not describe an unverified signal as an aircraft. Record which sources were available."],
-    concern:["Avoid approaching the aircraft, its operator or any debris. Follow your site’s safety plan.",
-      "If you witness dangerous operation, contact local first responders. Explain what you saw and when."],
-    alert:["Follow official shelter or evacuation instructions. Do not delay to inspect the display.",
-      "Use official updates. When safe, tell the designated safety contact which warning you received."],
-    danger:["Leave immediate danger if safe to do so. Keep away from fallen objects and warn others from safety.",
-      "Contact local emergency services. Give your location, immediate hazards and known injuries. Follow dispatcher instructions."]
-  }[$("incident").value];
-  const rows = examples[$("exercise").value];
-  $("protect").textContent=protect;
-  $("notify").textContent=notify;
-  $("reviewNote").textContent={
-    quiet:"Record the visual observation separately. The radio report is absent.",
-    conflict:"Keep the conflicting accounts. Do not merge unrelated observations into one event.",
-    old:"Mark the image as historical. Record when the feed last updated.",
-    out:"Mark the interval as missing coverage. Recovery does not establish what happened during the gap.",
-    double:"Flag possible duplicates. Leave the aircraft count unknown.",
-    agree:"Preserve each source separately. Agreement does not establish identity or intent."
-  }[$("exercise").value];
-  $("practice").textContent=[
-    "TRAINING ONLY · SYNTHETIC REPORT", "Human input — "+$("incident").selectedOptions[0].text,
-    "Response — "+title, "Radio — "+rows[0], "Camera — "+rows[1], "Acoustic — "+rows[2],
-    "Limit — "+rows[3], "Review — "+$("reviewNote").textContent,
-    "Intent unknown. No report sent."
-  ].join("\n");
-}
-$("incident").onchange = incident;
-incident();
-
-function download(name, text, type) {
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([text], {type}));
-  a.download=name;
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-}
-$("saveBrief").onclick=()=>download("practice-only.txt",$("practice").textContent,"text/plain");
-$("runChecks").onclick=async()=>{
-  $("runChecks").disabled=true;
-  $("saveChecks").disabled=true;
-  $("checkRows").replaceChildren();
-  $("soak").textContent="";
-  const status=$("benchStatus");
-  status.textContent="Running…";
-  try {
-    const {runAcceptance}=await import("./acceptance.mjs");
-    const start=performance.now();
-    const report=await runAcceptance(async(n,total)=>{
-      status.textContent="Checking "+Math.round(n/total*100)+"%";
-      await new Promise(done=>setTimeout(done,0));
-    });
-    report.elapsedMs=Math.round(performance.now()-start);
-    const passed=report.cases.filter(c=>c.passed).length;
-    status.textContent=passed+" of "+report.cases.length+" passed";
-    for (const c of report.cases) {
-      const item=document.createElement("details"), label=document.createElement("summary");
-      label.textContent=(c.passed?"PASS · ":"FAIL · ")+c.name;
-      item.className=c.passed?"ok":"failed";
-      item.open=!c.passed;
-      item.append(label);
-      for (const [name,values] of [["Expected",c.expected],["Observed",c.observed]]) {
-        const line=document.createElement("p");
-        line.textContent=name+" — "+values.join(" → ");
-        item.append(line);
-      }
-      if(c.id==="soak")item.append("Blocks accepted · unexpected states · timestamps retained · correct order");
-      $("checkRows").append(item);
-    }
-    const {blocks, simulatedSeconds, retained, historyBytes}=report.soak;
-    $("soak").textContent=blocks.toLocaleString()+" blocks · "+simulatedSeconds/3600+" simulated hours · "+
-      report.elapsedMs+" ms elapsed · "+retained+" timestamps retained ("+historyBytes+" bytes of history).";
-    $("saveChecks").onclick=()=>download("virtual-receiver.json",JSON.stringify(report,null,2),"application/json");
-    $("saveChecks").disabled=false;
-  } catch {status.textContent="Test incomplete. Reload the complete demo and retry.";}
-  finally {$("runChecks").disabled=false;}
-};

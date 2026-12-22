@@ -139,11 +139,11 @@ export class Extractor {
 export class Tracker {
   constructor(spec) { this.c = spec; this.hist = []; this.last = [-Infinity, -Infinity]; this.f = null; this.diff = -Infinity; }
 
-  // One burst in; sets b.mode, b.drone and b.alert
+  // One burst in; sets b.mode, b.drone and b.alert, and why: b.hits of b.tested earlier packets on its beat, b.need required
   push(b) {
     const { c, hist } = this, width = b.hi - b.lo + 1, f = b.lo + b.hi;
     b.mode = width < c.widths[0] || width > c.widths[1] ? -1 : c.modes.findIndex(m => b.length >= m.len_min && b.length <= m.len_max);
-    b.drone = b.alert = false;
+    b.drone = b.alert = b.hopped = false; b.tested = b.hits = b.need = 0;
     if (b.mode < 0) return b;
     const m = c.modes[b.mode], phase = b.start * c.tick % m.interval;
     let n = 0, hits = 0, hopped = false;
@@ -155,7 +155,8 @@ export class Tracker {
       const d = Math.abs(phase - h.phase);
       if (Math.min(d, m.interval - d) <= c.tol && 2 * age * c.tick >= m.interval) { hits++; hopped ||= Math.abs(f - h.f) >= c.min_hop; }
     }
-    b.drone = n > 0 && hits >= c.min_hits[b.mode][n] && hopped;
+    b.tested = n; b.hits = hits; b.need = c.min_hits[b.mode][n]; b.hopped = hopped;
+    b.drone = n > 0 && hits >= b.need && hopped;
     hist.push({ mode: b.mode, start: b.start, phase, f });
     if (hist.length > 2 * c.history) hist.splice(0, c.history);
     if (b.drone) {
@@ -189,8 +190,8 @@ export class Screen {
   }
 
   // 12-bit colours, 640 x 480, for the picture with row `last` at the top
-  picture(out = new Uint16Array(640 * 480), last = this.rows.length - 1) {
-    const { c, text, lit } = this;
+  picture(out = new Uint16Array(640 * 480), last = this.rows.length - 1, lit = this.lit) {
+    const { c, text } = this;
     out.fill(c.bg);
     for (let r = 0; r < 200; r++) {
       const row = this.rows[last - r];

@@ -26,3 +26,16 @@ jobs:
       - run: uv run pytest -q -rs tests/test_rtl.py
         env:
           REQUIRE_SIMS: "1"
+  pages:
+    # Every demo page in Chrome at desktop and phone widths, served and then packed for offline use
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.66.1
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory docs &
+          curl --silent --output /dev/null --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/
+          node scripts/check_site.mjs http://127.0.0.1:8000/ "$RUNNER_TEMP/browser"
+      - run: |
+          python3 scripts/pack_site.py
+          node scripts/check_site.mjs "file://$PWD/build/sentinel-offline/" "$RUNNER_TEMP/browser"

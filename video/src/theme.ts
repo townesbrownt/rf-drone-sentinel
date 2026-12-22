@@ -1,4 +1,4 @@
-// "Bench instrument" theme, the same values as scripts/theme.py SCREEN and docs/index.html.
+// "Bench instrument" theme, the same values as scripts/theme.py SCREEN and docs/sentinel.css.
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
 import { loadFont as loadCond } from "@remotion/google-fonts/IBMPlexSansCondensed";
 

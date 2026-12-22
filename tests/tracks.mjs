@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { atTime, scenario, snapshot, separation } from "../docs/tracks.mjs";
+import { atTime, scenario, snapshot, separation } from "../docs/app/replay.js";
 
 const data = JSON.parse(readFileSync(new URL("../docs/demo/locate.json", import.meta.url)));
 assert.equal(atTime([], 0), -1);

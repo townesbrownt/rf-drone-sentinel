@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Response drill: RF Drone Sentinel</title>
+<meta name="description" content="Practice responding to scripted radio, camera and sound reports that conflict, freeze or go missing.">
+<meta property="og:title" content="Response drill: RF Drone Sentinel">
+<meta property="og:description" content="Practice responding to scripted radio, camera and sound reports that conflict, freeze or go missing.">
+<meta property="og:image" content="https://townesbrownt.github.io/rf-drone-sentinel/img/monitor.png">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="sentinel.css">
+</head>
+<body>
+<main>
+  <header class="topline">
+    <a class="brand" href="index.html"><svg viewBox="0 0 40 24" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="3" d="M0 12h7l4-9 7 18 7-18 4 9h11"/><circle cx="36" cy="5" r="4" fill="#e75024"/></svg>RF Drone Sentinel</a>
+    <nav aria-label="Pages">
+      <a href="index.html">Monitor</a>
+      <a href="try.html">Test bench</a>
+      <a href="checks.html"><span>Receiver </span>checks</a>
+      <a href="locate.html"><span>Flight </span>tracks</a>
+      <a href="response.html" aria-current="page"><span>Response </span>drill</a>
+    </nav>
+  </header>
+  <div class="intro">
+    <h1>What would you do next?</h1>
+    <p>Reports can conflict, freeze or go missing. Pick a case and an incident level, and compare what the instruments say with what people should do. Everything here is scripted.</p>
+  </div>
+
+  <div class="stage">
+    <section class="screen" aria-labelledby="reviewTitle">
+      <div class="head"><h2 id="reviewTitle">What the instruments say</h2>
+        <label>Test case <select id="exercise">
+          <option value="quiet">No radio report</option>
+          <option value="conflict">Conflicting reports</option>
+          <option value="old">Delayed camera feed</option>
+          <option value="out">Sensor outage</option>
+          <option value="double">Possible duplicate</option>
+          <option value="agree">Consistent reports</option>
+        </select></label></div>
+      <div id="reports" class="reports" aria-live="polite"></div>
+      <p id="finding" aria-live="polite"></p>
+      <p class="note">No camera, microphone or receiver is connected. Aircraft intent remains unknown in every case.</p>
+    </section>
+    <aside class="stack">
+      <div class="panel">
+        <div class="field"><label for="incident">What a person reports</label>
+          <select id="incident">
+            <option value="unknown">No incident reported</option>
+            <option value="concern">Safety concern reported</option>
+            <option value="alert">Official warning received</option>
+            <option value="danger">Immediate danger or injury</option>
+          </select></div>
+        <div aria-live="polite"><h2 id="severity" class="alert"></h2><p id="response"></p></div>
+      </div>
+    </aside>
+  </div>
+  <section class="section">
+    <div class="stage">
+      <div>
+        <h2>What to do</h2>
+        <ol class="steps">
+          <li><div><h3>Protect people</h3><p id="protect"></p></div></li>
+          <li><div><h3>Report safely</h3><p id="notify"></p></div></li>
+          <li><div><h3>Review the record</h3><p id="reviewNote"></p></div></li>
+        </ol>
+      </div>
+      <div>
+        <h3>Practice record</h3>
+        <pre id="practice"></pre>
+        <button id="saveBrief" type="button">Save practice record</button>
+        <p class="note" style="margin-top:10px">Keeps observations separate from interpretation. It does not contact anyone.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section columns">
+    <div><h3>Safety response</h3><p>Follow official alerts and local emergency procedures. Never use silence on this display as an all-clear. If there is immediate danger, seek safety and contact local emergency services. Do not approach a fallen aircraft or debris.</p></div>
+    <div><h3>Limits</h3><p>When safe, document the time, what was actually observed and which sources were unavailable. Leave intervention to authorized responders. This exercise cannot send a report, issue an alert or control any equipment.</p></div>
+    <div><h3>Official guidance</h3><p><a href="https://www.faa.gov/uas/contact_us/report_uas_sighting">FAA reporting guidance</a><br><a href="https://www.faa.gov/sites/faa.gov/files/uas/resources/c_uas/Interagency_Legal_Advisory_on_UAS_Detection_and_Mitigation_Technologies.pdf">US interagency legal advisory</a><br><a href="https://bezpeka.dsns.gov.ua/materials/minna-bezpeka-pislya-obstrilu-shcho-potribno-znaty">Ukraine emergency guidance</a></p></div>
+  </section>
+
+  <footer>
+    <span>Simulated signals. Receive only.</span>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel">Code and results</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/design-log.md">Design log</a>
+    <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/docs/receiver-setup.md">Run it offline</a>
+  </footer>
+</main>
+<script type="module" src="app/response.js"></script>
+</body>
+</html>
