@@ -33,7 +33,7 @@ export function drawClock(canvas, { interval, tol = 0, now, span, marks, hands =
     ctx.beginPath(); ctx.arc(c, c, R, angle(h.t0) - wide, angle(h.t0) + wide); ctx.arc(c, c, hub, angle(h.t0) + wide, angle(h.t0) - wide, true); ctx.fill();
   }
   for (const m of marks) {
-    if (m.t0 > now || now - m.t0 > span) continue;
+    if (m.t0 > now || now - m.t0 > span + 1e-9) continue;
     const a = angle(m.t0), r = radius(m.t0);
     ctx.fillStyle = rgba(m.colour, m.alpha ?? 1);
     ctx.beginPath(); ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, m.size * W / 600, 0, 2 * Math.PI); ctx.fill();
@@ -50,8 +50,10 @@ export function drawClock(canvas, { interval, tol = 0, now, span, marks, hands =
   ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
 }
 
-// The explanation beside the dial: a heading and a sentence.
-export function explain(el, [head, why]) {
+// The explanation beside the dial: a heading and a sentence. Screen readers hear it when it answers a selection, not
+// each time playback changes it.
+export function explain(el, [head, why], answer = false) {
+  el.setAttribute("aria-live", answer ? "polite" : "off");
   if (el.dataset.said === head + why) return;
   el.dataset.said = head + why;
   const b = document.createElement("b");

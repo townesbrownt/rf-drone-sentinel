@@ -88,7 +88,7 @@ function drawBase() {
     ctx.lineTo(x - 9, y);
     ctx.fill();
     ctx.font = `${size * 1.15}px ${MONO}`;
-    ctx.fillText(s.name, x + 15, y + 6);
+    ctx.fillText(textScale(cv) > 1.6 ? s.name : `${s.name} (${s.h} m)`, x + 15, y + 6);  // mast height, where it fits
   }
   ctx.fillStyle = C.text;
   ctx.fillText("↑ N", 14, 8 + size);

@@ -22,6 +22,13 @@ export function votes(bursts, k, rule) {
   return { hits, tested };
 }
 
+// The bursts the dial shows, and the moment their ages count from. For a selected burst that is its own start, as in
+// votes(), so every packet the explanation counts is on the dial.
+export function dialled(bursts, k, now, span) {
+  const at = k === null ? now : bursts[k].t0, end = k === null ? now : bursts[k].t1;
+  return { at, ids: [...bursts.keys()].filter(j => bursts[j].t1 <= end && bursts[j].t0 <= at && at - bursts[j].t0 <= span + 1e-9) };
+}
+
 // How far back the detector looks: 250 ms, or eight packets of a slow link
 export const reach = (rule, mode) => Math.max(rule.context_s, 8 * rule.modes[mode].interval);
 export const beat = interval => interval * 1e3 + " ms";

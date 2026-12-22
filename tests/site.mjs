@@ -1,7 +1,7 @@
 // The packet clock on the pages must count the same evidence as the detectors that made the decisions.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { reach, shape, votes } from "../docs/app/evidence.js";
+import { dialled, reach, shape, votes } from "../docs/app/evidence.js";
 import { play } from "../docs/try/worker.js";
 
 const read = name => JSON.parse(readFileSync(new URL("../docs/" + name, import.meta.url)));
@@ -9,12 +9,18 @@ const read = name => JSON.parse(readFileSync(new URL("../docs/" + name, import.m
 // Monitor: counts stored by the Python tracker (scripts/export_demo.py)
 const scene = read("demo/scene.json"), rule = scene.clock_rule, bursts = scene.detections;
 for (const b of bursts) b.mode = shape(b, rule);
+// Every packet an explanation counts must also be drawn on the dial
+const drawn = (list, k, r) => {
+  const { ids } = dialled(list, k, null, reach(r, list[k].mode));
+  assert.ok(votes(list, k, r).hits.every(j => ids.includes(j)) && ids.includes(k), "dial for burst " + k);
+};
 let explained = 0;
 bursts.forEach((b, k) => {
   if (!b.mode) return assert.equal(b.clock, null);
   const { hits, tested } = votes(bursts, k, rule);
   if (!b.clock) return assert.equal(hits.length, 0);
   assert.deepEqual([b.mode, hits.length, tested.length], b.clock.slice(0, 3), "burst " + k);
+  drawn(bursts, k, rule);
   explained++;
 });
 assert.ok(explained > 150);
@@ -28,6 +34,7 @@ round.bursts.forEach((b, k) => {
   if (!b.mode) return;
   const { hits, tested } = votes(round.bursts, k, fx);
   assert.deepEqual([hits.length, tested.length], [b.hits, b.tested], "round burst " + k);
+  drawn(round.bursts, k, fx);
   assert.equal(b.drone, b.tested > 0 && b.hits >= b.need && b.hopped);
 });
 assert.ok(round.bursts.filter(b => b.drone).length > 20);

@@ -1,7 +1,7 @@
 // Band monitor: replays one stored second of the Python pipeline's output and explains each decision.
 import { $, C, calm, rgba, say } from "./page.js";
 import { pick, waterfall } from "./band.js";
-import { beat, reach, shape, votes } from "./evidence.js";
+import { beat, dialled, reach, shape, votes } from "./evidence.js";
 import { drawClock, explain } from "./packet-clock.js";
 import { player } from "./player.js";
 import { ticker } from "./ticker.js";
@@ -41,10 +41,9 @@ function start(S, image) {
   function choose(k) {
     chosen = k;
     chosenVotes = k !== null && D[k].mode ? votes(D, k, rule) : null;
-    if (k !== null) {
-      if (D[k].mode) link = D[k].mode;
-      for (const input of $("links").querySelectorAll("input")) input.checked = input.value === link;
-    }
+    const mode = k !== null && D[k].mode || link;  // a burst can have a shape that no confirmed link here uses
+    if (links.includes(mode)) link = mode;
+    for (const input of $("links").querySelectorAll("input")) input.checked = input.value === mode;
     playback.redraw();
   }
 
@@ -64,20 +63,19 @@ function start(S, image) {
   }
 
   function dial(t) {
-    const interval = rule.modes[link].interval, span = reach(rule, link), d = chosen === null ? null : D[chosen];
-    const on = new Set(chosenVotes?.hits), at = d ? d.t1 : t, marks = [];
+    const d = chosen === null ? null : D[chosen], mode = d?.mode ?? link, { interval } = rule.modes[mode], span = reach(rule, mode);
+    const on = new Set(chosenVotes?.hits), { at, ids } = dialled(D, chosen, t, span), marks = [];
     let latest = null;
-    D.forEach((b, k) => {
-      if (b.t1 > at || at - b.t0 > span) return;
-      const same = b.mode === link, hit = d ? on.has(k) || k === chosen : b.drone && same;
+    for (const k of ids) {
+      const b = D[k], same = b.mode === mode, hit = d ? on.has(k) || k === chosen : b.drone && same;
       marks.push({ t0: b.t0, colour: hit ? C.drone : same ? C.teal : C.text, size: hit ? 8 : same ? 7 : 4, alpha: hit || same ? 1 : 0.28 });
       if (b.drone && same) latest = b;
-    });
+    }
     const hand = d ? (d.mode ? d : null) : latest;
     drawClock($("clock"), { interval, tol: rule.tol_s, now: at, span, marks, hands: hand ? [{ t0: hand.t0, colour: C.drone }] : [], focus: d });
     explain($("why"), d ? reason(d) : latest
       ? ["In step", `Packets from this link keep landing at the same point of a ${beat(interval)} cycle. Pale dots are other radios, scattered around the dial. Select any burst to see why it was or wasn’t called.`]
-      : ["Listening for a beat", `No link with a ${beat(interval)} beat has been confirmed yet. Select any burst to see how it was judged.`]);
+      : ["Listening for a beat", `No link with a ${beat(interval)} beat has been confirmed yet. Select any burst to see how it was judged.`], !!d);
   }
 
   function draw(t, from) {
@@ -112,9 +110,8 @@ function start(S, image) {
     $("nRight").textContent = drones ? `${right} of ${drones}` : "none yet";
   }
 
-  const playback = player({ duration: S.duration_s, still: 0.25, canvas, draw });
+  const playback = player({ duration: S.duration_s, still: 0.25, canvas, draw, onplay: () => choose(null) });
   $("scrub").addEventListener("input", () => choose(null));
-  $("play").addEventListener("click", () => choose(null));
   for (const id of ["truth", "others", "names"]) $(id).onchange = playback.redraw;
   $("sound").onchange = e => sound.enable(e.target.checked);
 

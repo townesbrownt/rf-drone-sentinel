@@ -83,7 +83,7 @@
   <section class="section columns">
     <div><h3>How a position is found</h3><p>Each receiver keeps a short snippet of every burst. The snippets are lined up against the strongest one to a fraction of a sample, a least-squares solver finds the position, and a Kalman filter joins fixes into tracks. See <a href="https://github.com/townesbrownt/rf-drone-sentinel/blob/main/src/sentinel/locate.py">locate.py</a> and the <a href="https://github.com/townesbrownt/rf-drone-sentinel#locating-drones-and-pilots-tdoa-simulation">measured errors</a>.</p></div>
     <div><h3>What it needs</h3><p>At least four synchronized receivers at known positions must hear the same burst. One receiver can only say that a link is active. The FPGA design outputs video, alert and fault signals, not coordinates.</p></div>
-    <div><h3>What it leaves out</h3><p>This replay has no multipath, assumes 20 ns clock jitter and treats receiver positions as exact. Height is not shown because ground receivers measure it poorly. A drone with telemetry turned off sends nothing to locate on this link.</p></div>
+    <div><h3>What it leaves out</h3><p>This replay has no multipath, assumes 20 ns clock jitter and treats receiver positions as exact. The height of a drone is not shown because ground receivers measure it poorly. A drone with telemetry turned off sends nothing to locate on this link.</p></div>
   </section>
 
   <footer>

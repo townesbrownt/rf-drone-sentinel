@@ -30,7 +30,7 @@ const PAGES = {
     assert.equal(await text(page, "status"), "Drone control link");
     await keep(page, "clock");
     await page.focus("#wf");
-    const heads = new Set();
+    const heads = new Set(), beats = () => page.locator("#links input:checked").count();
     for (let n = 0; n < 30; n++) {
       await page.keyboard.press("ArrowLeft");
       await settle(page);
@@ -39,6 +39,18 @@ const PAGES = {
     assert.ok(heads.has("Called a drone") && heads.size > 1, [...heads].join());
     assert.ok(await changed(page, "clock") > 0.001);
     await page.keyboard.press("Escape");
+    // Any burst may be selected, even one shaped like a link that is not here; letting go must bring a beat back
+    await page.locator("#scrub").fill("600");
+    await page.focus("#wf");
+    let without = 0;
+    for (let n = 0; n < 12; n++) { await page.keyboard.press("ArrowLeft"); without += !await beats(); }
+    assert.ok(without, "expected a burst with another beat");
+    await page.keyboard.press("Space");  // resuming lets go of the selection
+    await settle(page);
+    assert.equal(await beats(), 1);
+    assert.match(await text(page, "why"), /^(In step|Listening)/);
+    await page.keyboard.press("Space");
+    await page.locator("#scrub").fill("250");
     await page.click("#play");
     await page.waitForFunction(() => document.querySelector("#tNow").textContent !== "250 ms");
     await page.click("#play");
@@ -72,6 +84,9 @@ const PAGES = {
     await page.focus("#overlay");
     await page.keyboard.press("ArrowLeft");
     assert.match(await text(page, "why"), /Called a drone.*earlier packets/);
+    const reasons = new Set();
+    for (let n = 0; n < 60; n++) { await page.keyboard.press("ArrowLeft"); reasons.add((await text(page, "why")).slice(0, 10)); }
+    assert.ok(reasons.size > 1, "arrow keys must reach bursts that were not called");
     if (base.protocol !== "file:") {  // a shared link brings back the settings and the seed
       await page.click("#share");
       const url = page.url();
@@ -84,6 +99,10 @@ const PAGES = {
     await page.waitForSelector("#curveRows tr", { state: "attached", timeout: 30000 });
     await page.click("#sweep");
     assert.match(await text(page, "sweepNote"), /^Stopped/);
+    await page.click("#sweep");
+    await page.click('[data-preset="none"]');
+    await page.click("#sweep");
+    assert.ok(await page.isDisabled("#sweep"), "there is no limit to find without a drone");
   },
 
   async checks(page) {

@@ -2,7 +2,7 @@
 import { $, C, calm, fonts, params, rgba, say } from "./page.js";
 import { pick } from "./band.js";
 import { curve } from "./curve.js";
-import { beat, reach, votes } from "./evidence.js";
+import { beat, dialled, reach, votes } from "./evidence.js";
 import { drawClock, explain } from "./packet-clock.js";
 
 const SECONDS = 1, ROW_S = 2.048e-3, ROWS_SHOWN = 200, LEFT = 56;  // LEFT crops the screen's blank side margins
@@ -81,16 +81,16 @@ function dial() {
   const calls = round?.bursts.filter(b => b.drone && b.closed) ?? [], now = (row + 1) * ROW_S;
   const b = chosen !== null ? round.bursts[chosen] : calls.findLast(x => x.t1 <= now) ?? calls[0];
   const mode = b?.mode ?? calls[0]?.mode ?? "lora200", { interval } = rule.modes[mode], span = reach(rule, mode);
-  const at = chosen !== null ? b.t1 : now, on = new Set(evidence().hits);
-  const marks = (round?.bursts ?? []).filter(x => x.t1 <= at && at - x.t0 <= span).map(x => {
-    const k = round.bursts.indexOf(x), hit = chosen !== null ? on.has(k) || k === chosen : x.drone && x.mode === mode, same = x.mode === mode;
+  const { at, ids } = dialled(round?.bursts ?? [], chosen, now, span), on = new Set(evidence().hits);
+  const marks = ids.map(k => {
+    const x = round.bursts[k], hit = chosen !== null ? on.has(k) || k === chosen : x.drone && x.mode === mode, same = x.mode === mode;
     return { t0: x.t0, colour: hit ? C.drone : same ? C.teal : C.text, size: hit ? 8 : same ? 7 : 4, alpha: hit || same ? 1 : 0.28 };
   });
   drawClock($("clock"), { interval, tol: rule.tol_s, now: at, span, marks, focus: chosen !== null ? b : null, hands: b?.mode === mode && marks.length ? [{ t0: b.t0, colour: C.drone }] : [] });
   explain($("why"), !round ? ["Run a round to fill the clock", "One turn is one packet interval. A drone link’s packets line up like a clock hand. Everything else scatters."]
     : chosen !== null ? reason(b)
     : calls.length ? ["The beat it found", `Copper packets land at the same point of a ${beat(interval)} cycle. Pale dots are other bursts. Rewind the round, or select a burst on the screen to see how it was judged.`]
-    : ["No beat found", "Nothing kept time well enough to be called a drone. Select a burst on the screen to see how it was judged."]);
+    : ["No beat found", "Nothing kept time well enough to be called a drone. Select a burst on the screen to see how it was judged."], chosen !== null);
 }
 
 function show(to) {  // rewind to a row, 2 ms each
@@ -204,13 +204,13 @@ $("rewind").oninput = e => { chosen = null; show(e.target.value / 1000 * (round.
 $("overlay").onclick = e => {
   if (round) choose(pick($("overlay"), e, round.bursts.map((b, id) => ({ id, b })).filter(({ b }) => onScreen(b)).map(({ id, b }) => ({ id, ...place(b) }))));
 };
-$("overlay").onkeydown = e => {
-  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], calls = round?.bursts.flatMap((b, k) => b.drone ? [k] : []) ?? [];
+$("overlay").onkeydown = e => {  // step through the bursts on screen, starting from the newest call
+  const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key], ids = round?.bursts.flatMap((b, k) => onScreen(b) ? [k] : []) ?? [];
   if (e.key === "Escape" && round) choose(null);
-  if (!step || !calls.length) return;
+  if (!step || !ids.length) return;
   e.preventDefault();
-  const at = calls.indexOf(chosen);
-  choose(calls[at < 0 ? calls.length - 1 : (at + step + calls.length) % calls.length]);
+  const at = ids.indexOf(chosen);
+  choose(at < 0 ? ids.findLast(k => round.bursts[k].drone) ?? ids.at(-1) : ids[(at + step + ids.length) % ids.length]);
 };
 
 const limit = curve(settings);
