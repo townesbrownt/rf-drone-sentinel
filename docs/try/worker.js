@@ -40,16 +40,30 @@ export function matches(b, p) {
 
 // Plays the round; `show(screen, seconds, bursts)` is called after every chunk. Returns the verdict's numbers.
 export function play(spec, settings, seconds, seed, show = () => {}) {
-  const sent = scene(spec, settings, seconds, seed), band = new Band(spec, sent, seed), det = new Detector(spec), bursts = [];
-  const health = new CaptureHealth();
-  const i = new Int16Array(CHUNK), q = new Int16Array(CHUNK), total = Math.ceil(seconds * FS / CHUNK);
+  const round = receive(spec, settings, seconds, seed, show);
+  const band = new Band(spec, round.sent, seed);
+  const i = new Int16Array(CHUNK), q = new Int16Array(CHUNK), total = round.total;
   for (let n = 1; n <= total; n++) {
     band.read(i, q);
+    round.push(n, i, q);
+  }
+  return round.finish();
+}
+
+// Keep all stateful detection, health checks and scoring in one ordered consumer.
+function receive(spec, settings, seconds, seed, show) {
+  const sent = scene(spec, settings, seconds, seed), det = new Detector(spec), bursts = [];
+  const total = Math.ceil(seconds * FS / CHUNK), health = new CaptureHealth();
+  function push(n, i, q) {
     receiver(settings.receiver, n, i, q);
     health.push(i, q);
     bursts.push(...det.push(i, q));
     show(det.screen, n * CHUNK / FS, bursts, health);
   }
+  return { sent, total, push, finish: () => score(sent, health, bursts, total) };
+}
+
+function score(sent, health, bursts, total) {
   // Packets still on air when the round stops never get the chance to be recognised, so they do not count.
   const end = total * CHUNK / FS - 5 * FRAME_S;
   const all = sent.filter(b => b.kind === "drone").map(b => ({ t: b.t, f: b.f, bw: b.bw, toa: b.toa })), packets = all.filter(p => p.t + p.toa < end);
@@ -63,6 +77,52 @@ export function play(spec, settings, seconds, seed, show = () => {}) {
   };
 }
 
+// Four pairs of 65,536 signed I/Q samples total 1 MiB. Transfer ownership
+// instead of copying or requiring cross-origin isolation on the static site.
+export function pipeline(spec, { settings, seconds, seed }, show, Source = Worker) {
+  const round = receive(spec, settings, seconds, seed, show);
+  return new Promise((resolve, reject) => {
+    let producer, timer, issued = 0, received = 0, closed = false;
+    function finish(error, result) {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      producer?.terminate();
+      if (error && received) reject(error); // never replay already displayed blocks
+      else resolve(result); // unavailable producer before the first block uses serial playback
+    }
+    function send(i, q) {
+      if (issued >= round.total) return;
+      const { modes, packets, in_scale } = spec;
+      const init = issued++ === 0 ? { spec: { modes, packets, in_scale }, settings, seconds, seed } : null;
+      producer.postMessage({ init, i, q }, [i.buffer, q.buffer]);
+    }
+    function watch() {
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(Error("Signal generator stalled")), 5000);
+    }
+    try {
+      producer = new Source(new URL("./producer.js", import.meta.url), { type: "module" });
+      producer.onerror = e => { e.preventDefault(); finish(Error(e.message || "Signal generator failed")); };
+      producer.onmessageerror = () => finish(Error("Invalid signal transfer"));
+      producer.onmessage = ({ data: { n, i, q } }) => {
+        if (closed) return;
+        try {
+          if (n !== received + 1 || !(i instanceof Int16Array) || !(q instanceof Int16Array) ||
+              i.length !== CHUNK || q.length !== CHUNK) throw Error("Unexpected signal block");
+          received++;
+          round.push(n, i, q);
+          if (received === round.total) return finish(null, round.finish());
+          send(i, q);
+          watch();
+        } catch (error) { finish(error); }
+      };
+      watch();
+      for (let j = 0; j < Math.min(4, round.total); j++) send(new Int16Array(CHUNK), new Int16Array(CHUNK));
+    } catch (error) { finish(error); }
+  });
+}
+
 function rgba(screen) {
   const px = screen.picture(), out = new Uint32Array(px.length);
   for (let n = 0; n < px.length; n++) out[n] = 0xFF000000 | (px[n] & 15) * 17 << 16 | (px[n] >> 4 & 15) * 17 << 8 | (px[n] >> 8) * 17;
@@ -74,12 +134,15 @@ if (typeof onmessage !== "undefined") onmessage = async ({ data }) => {
     const s = await (loaded ??= load().catch(error => { loaded = null; throw error; }));
     if (!data) { const b = rgba(new Detector(s).screen); postMessage({ picture: b, idle: true }, [b]); return; }
     let due = 0;
-    const result = play(s, data.settings, data.seconds, data.seed, (screen, t, bursts, health) => {
+    const show = (screen, t, bursts, health) => {
       if (performance.now() < due && t < data.seconds) return;
       due = performance.now() + 40;  // at most 25 pictures a second
       const b = rgba(screen);
       postMessage({ picture: b, t, health, lit: screen.lit, rows: screen.rows.length, bursts: bursts.length, drone: bursts.filter(x => x.drone).length }, [b]);
-    });
-    postMessage({ result, channelizer: s.simd ? "SIMD" : "JS" });
+    };
+    const buffered = !data.serial && typeof Worker !== "undefined" && data.seconds > 0
+      ? await pipeline(s, data, show) : null;
+    const result = buffered ?? play(s, data.settings, data.seconds, data.seed, show);
+    postMessage({ result, pipeline: buffered ? "buffered" : "serial", channelizer: s.simd ? "SIMD" : "JS" });
   } catch (e) { postMessage({ error: String(e) }); }
 };

@@ -4,6 +4,10 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Buffered browser simulation
+- Generate the next synthetic sample block while the detector processes the current one. Recycle four transferable buffer pairs and retain serial playback when a nested worker cannot start.
+- Added block comparisons and a browser benchmark for full rounds, receiver faults, stop, replay and fallback.
+
 ### Browser channelizer
 - Added an optional WebAssembly SIMD channelizer and a JavaScript fallback. Reused the compiled module across rounds in one worker and sped up sample rounding. Added scalar comparisons and worker timing scripts.
 

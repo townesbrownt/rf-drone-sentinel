@@ -171,3 +171,7 @@ def test_simulator_mixer():
 
 def test_simd_channelizer():
     subprocess.run(["node", str(Path(__file__).with_name("simd.mjs"))], check=True)
+
+
+def test_buffered_pipeline():
+    subprocess.run(["node", str(Path(__file__).with_name("pipeline.mjs"))], check=True)
