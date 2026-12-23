@@ -96,7 +96,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ### Added (GPU path, PC health)
 - Optional GPU detection chain (`uv sync --extra gpu`; pass a CuPy array to `channelize`): 40 ms per 0.5 s scene including the copy to the GPU, 31x the original CPU code, 13x real time, same bursts as the CPU path.
-- `scripts/health.py`: wraps heavy runs, watching CPU, RAM, disk and GPU; pauses at 80 C GPU, stops before RAM/disk/GPU memory run out, refuses an unhealthy drive. Standing rule in CLAUDE.md.
+- `scripts/health.py`: wraps heavy runs, watching CPU, RAM, disk and GPU; pauses at 80 C GPU, stops before RAM/disk/GPU memory run out, refuses an unhealthy drive. Standing rule in `docs/WORKING-RULES.md`.
 
 ### Changed (speed pass)
 - Detection chain 6.0x faster (2.4x real time on a 16-thread CPU), fixed-point model 5.8x, simulator 3.1x; cold rerun of all results 12 min -> 1.6 min. Detection and classification metrics byte-identical, golden hashes unchanged; bit-width loss figures moved by less than 0.0002 dB (single-precision FFT in the float reference). Timings vary a few percent per run; the README table is the latest. Details and rejected alternatives in the design log.
@@ -166,7 +166,7 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 - GitHub Actions CI (`.github/workflows/ci.yml`): runs `uv sync --locked` and pytest on every push and PR, so tests run on GitHub instead of locally.
 - Python project skeleton: `pyproject.toml` (NumPy, SciPy; pytest and matplotlib for dev), `src/sentinel` package, `uv.lock`, smoke tests (`uv run pytest`).
 - Design log entries for the uv/src-layout choice and LF line endings.
-- Project brief (`docs/BRIEF.md`), working rules (`CLAUDE.md`), design log stub.
+- Project brief (`docs/BRIEF.md`), working rules (`docs/WORKING-RULES.md`), design log stub.
 - README with scope, guardrails and planned pipeline.
 - This changelog, and `.gitattributes` forcing LF line endings so Python, RTL and Vivado scripts diff cleanly across Windows and Linux.
 - `.gitignore` covering Python, simulation output, Vivado scratch files and the local venv.

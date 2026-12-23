@@ -1,10 +1,8 @@
-# rf-drone-sentinel
+# Working rules: rf-drone-sentinel
 
 Receive-only detector for frequency-hopping drone control links in the US 902-928 MHz band, with a fixed-point FPGA polyphase channelizer verified bit-exact against a Python model. Portfolio project for Townes Brown-Tomas (EE, Texas State, Dec 2026; GitHub `townesbrownt`), aimed at defense FPGA / embedded / RF roles.
 
-The full project brief (goals, verified specs, architecture, milestones) is imported below. Read it before starting work.
-
-@docs/BRIEF.md
+The full project brief (goals, verified specs, architecture, milestones) is in [BRIEF.md](BRIEF.md). Read it before starting work.
 
 ## How to work in this repo
 - Start each session by checking `docs/design-log.md` and the milestone list in the brief, then say which milestone you are on.
@@ -20,7 +18,7 @@ The full project brief (goals, verified specs, architecture, milestones) is impo
 ## Local environment (Townes's Windows PC)
 - Check what is installed before assuming (python, pip, iverilog, verilator, cocotb, git). Ask Townes before installing system software. If Verilator is a problem on native Windows, propose WSL2 Ubuntu.
 - Vivado / Vitis 2026.2 is installed at `D:\AMDDesignTools\2026.2\` with Artix-7, Spartan-7, Zynq-7000, Zynq UltraScale+ and Kria devices (free license). Synthesis can run here in batch mode (`vivado -mode batch -source scripts/vivado_synth.tcl`); target Kria K26 and/or Artix-7 xc7a35t.
-- Townes's earlier project files live under `B:\ClaudeFiles`. The finished SystemVerilog processing engine (`townesbrownt/systemverilog-processing-engine`) shows his house style for RTL and tests.
+- The finished SystemVerilog processing engine (`townesbrownt/systemverilog-processing-engine`) shows his house style for RTL and tests.
 - **Standing rule (Townes): protect the PC.** Run every heavy job (results scripts, GPU work, benchmarks, Vivado, long simulations) through `uv run python scripts/health.py -- <command>`, which watches CPU load, RAM, free disk, drive health and GPU temperature/power/memory, pauses the job if the GPU reaches 80 C and stops it before RAM, disk or GPU memory run out. Keep runs short, avoid sustained full load, and report the peaks with the results.
 
 ## Git
