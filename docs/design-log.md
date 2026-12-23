@@ -298,3 +298,13 @@ Each feature had arrived with its own page styles, playback code and controls, a
 **Speed work that was not kept.** A WebAssembly signal mixer and several detector loop changes gave identical bytes but no gain that stood out from run-to-run noise, so they were removed. A Busy town round at the same seed took a median 3,632 ms, against 4,084 ms before, over six interleaved runs on a shared four-core cloud machine. The ranges overlap, so this is not evidence of a speedup.
 
 **Offline copy.** The old packer covered only the map. The new one inlines all five pages, including the worker and its WebAssembly module, so the live test bench opens from a folder with no server. The browser checks run on both copies with the network off for the packed one.
+
+## 2026-12-23 · Two bearings from one radio
+
+The AD9363 in a Pluto-type radio has two receivers on one oscillator, so the phase between two antennas gives a bearing for each burst. This is a simulation: no radio has been bought or tested.
+
+**One link, two bearings.** The drone answers in every 64th slot at 200 Hz, so sorting bursts by slot separates it from the handset without decoding anything.
+
+**Hopping helps.** Reflections bend the phase by an amount that depends on frequency, and averaging across the hop channels removes much of it. `scripts/run_bearing.py` measures this against a link stuck on one channel. The reflection model is simple and its settings are assumptions. Two antennas cannot tell front from back.
+
+**Sample rate.** With both receivers on, a Pluto's data port tops out at 30.72 MS/s each. At that rate a channelizer frame is 1/120 ms, so every ExpressLRS packet interval is still a whole number of clock ticks, and the band still fits. The detector's constants would have to be regenerated for it.
