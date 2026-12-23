@@ -42,4 +42,4 @@ Receive-only detector that finds and classifies frequency-hopping drone control 
 - Later: RTL-SDR captures (phase 2).
 
 ## Planning home
-Planning notes live in the claude.ai project "EE Project Updates" (doc `claude/project-c-rf-drone-sentinel.md`). If plans change there, Townes will update this file.
+Townes updates this file when plans change.
