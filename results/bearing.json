@@ -1,0 +1,93 @@
+{
+  "seconds": 4.0,
+  "calibration_error_deg": 2.0,
+  "mode": "lora200",
+  "cases": {
+    "open field, 300 m": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 0.8,
+        "p90_deg": 2.0
+      },
+      "drone": {
+        "n": 60,
+        "median_deg": 0.9,
+        "p90_deg": 1.7
+      },
+      "separated": 60,
+      "wrong": 0,
+      "trials": 60
+    },
+    "suburb, 300 m": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 1.6,
+        "p90_deg": 7.4
+      },
+      "drone": {
+        "n": 60,
+        "median_deg": 1.8,
+        "p90_deg": 4.1
+      },
+      "separated": 60,
+      "wrong": 0,
+      "trials": 60
+    },
+    "suburb, 300 m, one channel only": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 6.6,
+        "p90_deg": 18.4
+      },
+      "drone": null,
+      "separated": 0,
+      "wrong": 0,
+      "trials": 60
+    },
+    "suburb, 1 km": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 1.6,
+        "p90_deg": 7.4
+      },
+      "drone": {
+        "n": 60,
+        "median_deg": 1.8,
+        "p90_deg": 4.1
+      },
+      "separated": 60,
+      "wrong": 0,
+      "trials": 60
+    },
+    "suburb, 2 km": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 1.6,
+        "p90_deg": 7.4
+      },
+      "drone": {
+        "n": 60,
+        "median_deg": 1.6,
+        "p90_deg": 4.1
+      },
+      "separated": 60,
+      "wrong": 0,
+      "trials": 60
+    },
+    "heavy reflections, 300 m": {
+      "pilot": {
+        "n": 60,
+        "median_deg": 5.9,
+        "p90_deg": 22.9
+      },
+      "drone": {
+        "n": 60,
+        "median_deg": 5.0,
+        "p90_deg": 18.7
+      },
+      "separated": 49,
+      "wrong": 11,
+      "trials": 60
+    }
+  }
+}

@@ -4,6 +4,9 @@ All notable changes to this project. Format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Two-antenna bearings
+- Added a simulation of bearings to the pilot and the drone from one radio with two antennas (`sentinel.bearing`, `scripts/run_bearing.py`). The detector and the demo pages do not use it yet.
+
 ### One instrument, five pages
 - Rebuilt every demo page on one stylesheet, one set of shared modules and one menu: Monitor, Test bench, Receiver checks, Flight tracks and Response drill. Receiver checks and the response drill moved out of the map page. Old links still work.
 - Added the packet clock, a dial that shows the rhythm the detector looks for. It appears on the monitor, the test bench and the flight tracks.
